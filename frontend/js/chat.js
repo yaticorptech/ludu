@@ -1,6 +1,6 @@
 // Chat: text, emoji reactions, stickers, things thrown at a player, and voice messages.
 // All free, all relayed by our own server.
-import { $, $$, S, h, toast, store, fmtTime, ask, SERVER } from './state.js';
+import { $, $$, S, h, toast, store, fmtTime, ask, avatar, SERVER } from './state.js';
 import { sfx } from './sound.js';
 
 const QUICK = ['😂', '😍', '😎', '😭', '😡', '👏', '🔥', '🙏', '👍', '💔', '🎉', '😜', '🤣', '😱', '🥳', '😈'];
@@ -314,7 +314,7 @@ function messageEl(m) {
   const row = h(
     'div',
     { class: `msg c${m.seat}${mine ? ' mine' : ''}` },
-    !mine && h('div', { class: 'av sm', text: m.avatar }),
+    !mine && avatar(m.avatar, 'sm'),
     m.kind === 'sticker'
       ? h('div', { class: 'bub plain' }, label && h('div', { class: 'who', text: label }), stickerEl(m.sticker))
       : h('div', { class: 'bub' }, label && h('div', { class: 'who', text: label }), voice || h('div', { class: 'txt', text: m.text }))

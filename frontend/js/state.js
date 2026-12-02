@@ -61,6 +61,20 @@ export function h(tag, attrs, ...kids) {
   return el;
 }
 
+/**
+ * A player's picture. `id` is the name of a file in /avatars — the server's catalog lists the ones
+ * to choose from. Until a picture is known (or if it fails to load) the round stays plain.
+ */
+export function setAvatar(el, id) {
+  const file = /^[\w-]+\.(svg|png|jpe?g|webp)$/i.test(id || '') ? id : '';
+  if (el.dataset.avatar === file) return el; // already showing it: seats are redrawn on every move
+  el.dataset.avatar = file;
+  el.replaceChildren();
+  if (file) el.append(h('img', { src: `/avatars/${file}`, alt: '', draggable: 'false', onerror: (e) => e.target.remove() }));
+  return el;
+}
+export const avatar = (id, cls) => setAvatar(h('div', { class: cls ? `av ${cls}` : 'av' }), id);
+
 let toastTimer;
 export function toast(msg, ms = 2400) {
   const el = $('#toast');

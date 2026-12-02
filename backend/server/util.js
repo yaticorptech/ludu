@@ -10,11 +10,6 @@ function cleanName(v) {
   return [...s].slice(0, 16).join('') || 'Player';
 }
 
-function cleanAvatar(v) {
-  const s = String(v == null ? '' : v).trim();
-  return s && s.length <= 16 && [...s].length <= 4 ? s : '😀';
-}
-
 /**
  * socket.on with a reply: the handler returns a result (or a promise of one) and it is sent
  * back as the acknowledgement. Errors never crash the server or leak details to the client.
@@ -66,4 +61,4 @@ function originCheck(list) {
   return (origin) => typeof origin === 'string' && tests.some((re) => re.test(origin));
 }
 
-module.exports = { clamp, cleanName, cleanAvatar, handler, originCheck };
+module.exports = { clamp, cleanName, handler, originCheck };

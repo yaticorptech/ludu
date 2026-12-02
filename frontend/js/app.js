@@ -1,5 +1,5 @@
 // Ludo Katte — screens, lobby and the game table.
-import { $, $$, S, h, toast, sleep, store, clamp, controls, myColor, ask, fmtCoins, coinIcon, COLOR_NAMES, HOME, APP_NAME, SERVER } from './state.js';
+import { $, $$, S, h, toast, sleep, store, clamp, controls, myColor, ask, fmtCoins, coinIcon, avatar, setAvatar, COLOR_NAMES, HOME, APP_NAME, SERVER } from './state.js';
 import { modal, closeModal, option } from './ui.js';
 import * as board from './board.js';
 import * as chat from './chat.js';
@@ -11,7 +11,6 @@ import * as dice from './dice.js';
 import * as sound from './sound.js';
 import { sfx, buzz, isMuted, setMuted, unlockAudio } from './sound.js';
 
-const AVATARS = ['😀', '😎', '🤠', '🥳', '😺', '🦁', '🐯', '🐼', '🦊', '🐵', '🦄', '🐸', '👑', '🌟', '🔥', '⚡', '🍉', '⚽', '🎧', '🚀'];
 const MEDALS = ['🥇', '🥈', '🥉', '4th'];
 const POSITIONS = ['bl', 'tl', 'tr', 'br']; // clockwise, starting from my own corner
 const TURN_GLOW = ['#e5484d', '#2fb170', '#f2b01e', '#3d7df6']; // light behind the board, by player colour
@@ -20,7 +19,7 @@ const TURN_GLOW = ['#e5484d', '#2fb170', '#f2b01e', '#3d7df6']; // light behind 
 
 let profile = store.get('profile');
 if (!profile || !profile.name) {
-  profile = { name: `Guest${1000 + Math.floor(Math.random() * 9000)}`, avatar: AVATARS[Math.floor(Math.random() * AVATARS.length)] };
+  profile = { name: `Guest${1000 + Math.floor(Math.random() * 9000)}`, avatar: '' }; // the server picks a first picture
   store.set('profile', profile);
 }
 let token = store.get('token');
@@ -31,7 +30,7 @@ if (!token) {
 
 function showProfile() {
   $('#name').value = profile.name;
-  $('#av-btn').textContent = profile.avatar;
+  setAvatar($('#av-btn'), profile.avatar);
 }
 
 function saveProfile() {
@@ -58,19 +57,23 @@ function showRules() {
 }
 
 function pickAvatar() {
+  if (!S.catalog) return toast('Connecting… try again in a moment');
   const grid = h(
     'div',
     { class: 'av-grid' },
-    AVATARS.map((a) =>
-      h('button', {
-        text: a,
-        class: a === profile.avatar ? 'on' : '',
-        onclick: () => {
-          profile.avatar = a;
-          saveProfile();
-          closeModal();
-        },
-      })
+    S.catalog.avatars.map((a, i) =>
+      setAvatar(
+        h('button', {
+          class: a === profile.avatar ? 'on' : '',
+          'aria-label': `Avatar ${i + 1}`,
+          onclick: () => {
+            profile.avatar = a;
+            saveProfile();
+            closeModal();
+          },
+        }),
+        a
+      )
     )
   );
   modal('Choose your avatar', grid);
@@ -165,7 +168,7 @@ function lobbySeat(c) {
   if (s) {
     const me = s.id === S.me;
     const status = s.bot ? 'Computer' : !s.connected ? 'Offline' : s.id === r.hostId ? '👑 Host' : 'Ready';
-    card.append(h('div', { class: 'av', text: s.avatar }), h('div', { class: 'nm', text: s.name + (me ? ' (you)' : '') }), h('div', { class: 'st', text: status + (onCall(s.id) ? ' · 🎙️' : '') }));
+    card.append(avatar(s.avatar), h('div', { class: 'nm', text: s.name + (me ? ' (you)' : '') }), h('div', { class: 'st', text: status + (onCall(s.id) ? ' · 🎙️' : '') }));
     card.addEventListener('click', () => friends.openCard(c));
     if (host && !me) {
       card.append(
@@ -428,7 +431,7 @@ function renderGame() {
     P.el.classList.toggle('mine', mine && r.kind !== 'local');
     P.el.classList.toggle('off', !s.bot && !s.connected);
     P.el.classList.toggle('tappable', r.kind === 'friends');
-    P.av.textContent = s.avatar;
+    setAvatar(P.av, s.avatar);
     P.nm.textContent = s.name;
     P.st.textContent = statusText(c);
     P.dice.dataset.theme = s.dice || 'classic';
@@ -534,7 +537,7 @@ function showGameOver(celebrate = false) {
     title = controls(g.ranks[0]) && r.kind !== 'local' ? 'You win! 🎉' : `${name(g.ranks[0])} wins!`;
     g.ranks.forEach((c, i) => {
       const caps = g.players[c].captures;
-      rows.push(h('div', { class: `rank c${c}${i === 0 ? ' win' : ''}` }, h('b', { text: MEDALS[i] }), h('span', { text: `${r.seats[c].avatar} ${name(c)}` }), h('em', { text: `${caps} capture${caps === 1 ? '' : 's'}` })));
+      rows.push(h('div', { class: `rank c${c}${i === 0 ? ' win' : ''}` }, h('b', { text: MEDALS[i] }), avatar(r.seats[c].avatar, 'sm'), h('span', { text: name(c) }), h('em', { text: `${caps} capture${caps === 1 ? '' : 's'}` })));
     });
   }
   const body = h(
@@ -654,6 +657,7 @@ function gotAccount(acct) {
     profile = { name: acct.name, avatar: acct.avatar };
     store.set('profile', profile);
     if (document.activeElement !== $('#name')) showProfile();
+    else setAvatar($('#av-btn'), profile.avatar);
   }
   account.refresh();
   shop.refresh();

@@ -21,7 +21,7 @@ test.after(async () => {
 
 /** A test player: connects, remembers the latest room snapshot and chat. */
 function player(name, { autoplay = false } = {}) {
-  const sock = connect(base, { auth: { token: `token-${name}-${Math.random().toString(36).slice(2)}-padding`, name, avatar: '😎' }, transports: ['websocket'] });
+  const sock = connect(base, { auth: { token: `token-${name}-${Math.random().toString(36).slice(2)}-padding`, name, avatar: 'p02.svg' }, transports: ['websocket'] });
   clients.push(sock);
   const p = { sock, name, id: null, room: null, chat: [], history: null, events: [], autoplay };
   sock.on('me', (m) => (p.id = m.id));
@@ -235,7 +235,7 @@ test('vs computer and pass & play start immediately; leaving mid-game hands the 
 test('reconnecting with the same identity resumes the seat', async () => {
   const token = 'resume-token-0123456789abcdef';
   const mk = () => {
-    const sock = connect(base, { auth: { token, name: 'Back', avatar: '😺' }, transports: ['websocket'] });
+    const sock = connect(base, { auth: { token, name: 'Back', avatar: 'p05.svg' }, transports: ['websocket'] });
     clients.push(sock);
     const p = { sock, room: null };
     sock.on('room:update', ({ room }) => (p.room = room));

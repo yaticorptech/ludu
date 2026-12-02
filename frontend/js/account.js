@@ -1,5 +1,5 @@
 // My account: coins, daily bonus, stats, saving the account with a login, and the ranking.
-import { $, S, h, toast, ask, fmtCoins, coinIcon } from './state.js';
+import { $, S, h, toast, ask, fmtCoins, coinIcon, avatar } from './state.js';
 import { modal, closeModal, modalOpen, copyText } from './ui.js';
 import { sfx } from './sound.js';
 
@@ -185,7 +185,7 @@ export function openAccount() {
       h(
         'div',
         { class: 'acct-head' },
-        h('div', { class: 'av big', text: a.avatar }),
+        avatar(a.avatar, 'big'),
         h(
           'div',
           null,
@@ -220,7 +220,7 @@ export function openLeaderboard(openFriends) {
         'div',
         { class: `lb-row${r.me ? ' me' : ''}` },
         h('b', { class: 'rk', text: r.rank ? MEDALS[r.rank - 1] || r.rank : '–' }),
-        h('div', { class: 'av sm', text: r.avatar }),
+        avatar(r.avatar, 'sm'),
         h('span', { class: 'nm', text: r.name + (r.me ? ' (you)' : '') }),
         h('span', { class: 'pts' }, h('b', { text: r.wins }), h('small', { text: ` win${r.wins === 1 ? '' : 's'} · ${r.games} played` }))
       )

@@ -1,5 +1,5 @@
 // Friends: add by code or from a game, see who is online, invite with one tap.
-import { $, S, h, toast, ask, mySeat } from './state.js';
+import { $, S, h, toast, ask, mySeat, avatar } from './state.js';
 import { modal, closeModal, modalOpen, copyText } from './ui.js';
 import { sfx } from './sound.js';
 import { throwAt } from './chat.js';
@@ -40,7 +40,7 @@ async function act(event, f, done) {
 }
 
 function row(f) {
-  const el = h('div', { class: `fr-row${f.online ? ' on' : ''}` }, h('div', { class: 'av sm', text: f.avatar }));
+  const el = h('div', { class: `fr-row${f.online ? ' on' : ''}` }, avatar(f.avatar, 'sm'));
   const sub = f.relation === 'incoming' ? 'wants to be friends' : f.relation === 'outgoing' ? 'request sent' : f.online ? 'online' : 'offline';
   el.append(h('div', { class: 'who' }, h('strong', { text: f.name }), h('small', { text: sub })));
   if (f.relation === 'incoming') {
@@ -119,7 +119,7 @@ export function onInvite(inv, join) {
     h(
       'div',
       { class: 'opts' },
-      h('div', { class: 'acct-head' }, h('div', { class: 'av big', text: inv.from.avatar }), h('div', null, h('strong', { text: inv.from.name }), h('div', { class: 'code-row', text: inv.mode === 'team' ? 'invites you to a Team 2 v 2 game' : 'invites you to play' }))),
+      h('div', { class: 'acct-head' }, avatar(inv.from.avatar, 'big'), h('div', null, h('strong', { text: inv.from.name }), h('div', { class: 'code-row', text: inv.mode === 'team' ? 'invites you to a Team 2 v 2 game' : 'invites you to play' }))),
       h('button', {
         class: 'btn primary big',
         id: 'invite-join',
@@ -144,7 +144,7 @@ export async function openCard(seatNo) {
   const isMe = seatNo === me;
   const info = h('div', { class: 'code-row', text: s.bot ? 'Computer player' : '…' });
   const actions = h('div', { class: 'card-acts' });
-  const body = h('div', { class: 'opts' }, h('div', { class: 'acct-head' }, h('div', { class: `av big c${seatNo}`, text: s.avatar }), h('div', null, h('strong', { text: s.name + (isMe ? ' (you)' : '') }), info)), actions);
+  const body = h('div', { class: 'opts' }, h('div', { class: 'acct-head' }, avatar(s.avatar, `big c${seatNo}`), h('div', null, h('strong', { text: s.name + (isMe ? ' (you)' : '') }), info)), actions);
 
   if (!isMe && me >= 0 && S.catalog) {
     body.append(

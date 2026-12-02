@@ -1,6 +1,8 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
 const C = require('../server/catalog');
 
 const ANIMS = new Set(['bounce', 'spin', 'pulse', 'pop', 'shake', 'sway']); // the ones the stylesheet knows
@@ -32,4 +34,21 @@ test('shop items resolve by key', () => {
   assert.equal(C.item('dice:neon').type, 'dice');
   assert.equal(C.item('dice:nope'), null);
   assert.equal(C.item('hat:gold'), null);
+});
+
+test('avatars: every picture in the catalog is a file of the website, and none is left over', () => {
+  const dir = path.join(__dirname, '..', '..', 'frontend', 'avatars');
+  const listed = [...C.AVATARS, ...C.BOT_AVATARS, ...C.SEAT_AVATARS];
+  assert.equal(new Set(listed).size, listed.length, 'no picture is listed twice');
+  for (const file of listed) {
+    assert.match(file, /^[\w-]+\.(svg|png|jpe?g|webp)$/i, `${file}: a plain file name the website will accept`);
+    assert.ok(fs.existsSync(path.join(dir, file)), `${file} is missing from frontend/avatars`);
+  }
+  assert.deepEqual(fs.readdirSync(dir).filter((f) => !f.startsWith('.')).sort(), [...listed].sort(), 'no picture without a catalog entry');
+  assert.ok(C.AVATARS.length >= 20, 'plenty to choose from');
+  assert.equal(C.BOT_AVATARS.length, 4);
+  assert.equal(C.SEAT_AVATARS.length, 4);
+  assert.equal(C.publicCatalog.avatars, C.AVATARS, 'phones are told which pictures they can choose');
+  assert.ok(C.isAvatar('p01.svg'));
+  for (const bad of ['bot1.svg', 'pawn0.svg', '😀', '', null, undefined, '../config.js', 'p01.svg ']) assert.equal(C.isAvatar(bad), false, String(bad));
 });

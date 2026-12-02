@@ -14,8 +14,9 @@ const tok = (n) => `device-token-${n}-0123456789abcdef`;
 
 test('a device gets a guest account once, and keeps it', () => {
   const { acc } = fresh();
-  const a = acc.identify(tok(1), { name: '  Asha <b> ', avatar: '🦊' });
+  const a = acc.identify(tok(1), { name: '  Asha <b> ', avatar: 'p09.svg' });
   assert.equal(a.user.name, 'Asha b');
+  assert.equal(a.user.avatar, 'p09.svg');
   assert.equal(a.user.coins, C.START_COINS);
   assert.match(a.user.code, /^[A-Z2-9]{6}$/);
   const again = acc.identify(tok(1), { name: 'Someone else' });
@@ -232,4 +233,45 @@ test('google login: only a token Google confirms for this app is accepted', asyn
   const none = fresh().acc;
   const c = none.identify(tok(3), {});
   assert.ok((await none.google({ userId: c.user.id, tokenHash: c.tokenHash, credential: 'good' })).error, 'off unless a client id is configured');
+});
+
+test('avatars: only pictures from the catalog are saved', () => {
+  const { acc } = fresh();
+  // a new account without a valid picture is given one
+  for (const sent of [undefined, '', '😀', 'bot1.svg', '../config.js']) {
+    const u = acc.identify(tok(`pic-${sent}`), { name: 'New', avatar: sent }).user;
+    assert.ok(C.isAvatar(u.avatar), `${sent} -> ${u.avatar}`);
+  }
+  // changing it: a catalog picture is saved, anything else leaves the picture alone (the name still changes)
+  const u = acc.identify(tok('pic-keep'), { name: 'Keep', avatar: 'p03.svg' }).user;
+  assert.equal(acc.setProfile(u.id, { name: 'Keep', avatar: 'p11.svg' }).avatar, 'p11.svg');
+  const after = acc.setProfile(u.id, { name: 'Renamed', avatar: '🦊' });
+  assert.equal(after.avatar, 'p11.svg');
+  assert.equal(after.name, 'Renamed');
+  assert.equal(acc.setProfile(u.id, { name: 'Renamed' }).avatar, 'p11.svg');
+});
+
+test('avatars: accounts saved with an emoji get a picture when the server starts', () => {
+  const fs = require('fs');
+  const os = require('os');
+  const path = require('path');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ludo-avatars-'));
+  const file = path.join(dir, 'ludo.db');
+  try {
+    let acc = new Accounts({ file });
+    const old = acc.identify(tok('old'), { name: 'Old', avatar: 'p01.svg' }).user;
+    const kept = acc.identify(tok('kept'), { name: 'Kept', avatar: 'p20.svg' }).user;
+    acc.run('UPDATE users SET avatar = ?, coins = 777 WHERE id = ?', '🐵', old.id); // as saved by the emoji version
+    acc.close();
+
+    acc = new Accounts({ file });
+    const now = acc.user(old.id);
+    assert.ok(C.isAvatar(now.avatar), `emoji replaced by ${now.avatar}`);
+    assert.equal(now.coins, 777, 'nothing else about the account changes');
+    assert.equal(now.name, 'Old');
+    assert.equal(acc.user(kept.id).avatar, 'p20.svg', 'a picture that was already chosen stays');
+    acc.close();
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

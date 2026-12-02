@@ -21,7 +21,7 @@ const BOARDS = [
   { id: 'royal', name: 'Royal', price: 1500, cell: '#f4ecff', line: '#c7b0ea', inner: '#ffffff', star: '#a583dd', frame: '#2c0f57', trim: '#f0c75e' },
 ];
 
-// the look of each dice lives in public/css/style.css (.dice[data-theme="..."])
+// the look of each dice lives in frontend/css/style.css (.dice[data-theme="..."])
 const DICE = [
   { id: 'classic', name: 'Classic', price: 0 },
   { id: 'gold', name: 'Gold', price: 300 },
@@ -29,6 +29,15 @@ const DICE = [
   { id: 'ocean', name: 'Ocean', price: 500 },
   { id: 'neon', name: 'Neon', price: 1000 },
 ];
+
+// Profile pictures: each one is a file in frontend/avatars/. To add one, put the picture there
+// (svg, png, jpg or webp, square) and its file name in this list.
+const AVATARS = Array.from({ length: 24 }, (_, i) => `p${String(i + 1).padStart(2, '0')}.svg`);
+const BOT_AVATARS = ['bot1.svg', 'bot2.svg', 'bot3.svg', 'bot4.svg']; // computer players
+const SEAT_AVATARS = ['pawn0.svg', 'pawn1.svg', 'pawn2.svg', 'pawn3.svg']; // pass & play: red, green, yellow, blue
+
+const isAvatar = (v) => AVATARS.includes(v);
+const randomAvatar = () => AVATARS[Math.floor(Math.random() * AVATARS.length)];
 
 const STICKERS = [
   { id: 'lol', emoji: '😂', text: 'LOL!', anim: 'bounce' },
@@ -112,6 +121,6 @@ function item(key) {
   return found ? { ...found, type, key: `${type}:${id}` } : null;
 }
 
-const publicCatalog = { boards: BOARDS, dice: DICE, stickers: STICKERS, throws: THROWS, rewards: REWARDS };
+const publicCatalog = { boards: BOARDS, dice: DICE, stickers: STICKERS, throws: THROWS, rewards: REWARDS, avatars: AVATARS };
 
-module.exports = { START_COINS, REWARDS, BOARDS, DICE, STICKERS, THROWS, item, publicCatalog };
+module.exports = { START_COINS, REWARDS, BOARDS, DICE, STICKERS, THROWS, AVATARS, BOT_AVATARS, SEAT_AVATARS, isAvatar, randomAvatar, item, publicCatalog };

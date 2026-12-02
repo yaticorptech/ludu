@@ -8,18 +8,13 @@ const crypto = require('crypto');
 const E = require('./engine');
 const C = require('./catalog');
 const { chooseMove } = require('./bot');
-const { clamp, cleanName, cleanAvatar, handler } = require('./util');
+const { clamp, handler } = require('./util');
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O/1/I
 const SEAT_ORDER = [0, 2, 1, 3]; // second player sits opposite (and is your partner in team mode)
-const BOTS = [
-  { name: 'Chitti', avatar: '🤖' },
-  { name: 'Bolt', avatar: '🦾' },
-  { name: 'Pixel', avatar: '👾' },
-  { name: 'Gizmo', avatar: '🛸' },
-];
+const BOTS = ['Chitti', 'Bolt', 'Pixel', 'Gizmo'].map((name, i) => ({ name, avatar: C.BOT_AVATARS[i] }));
 const LOCAL_NAMES = ['Red', 'Green', 'Yellow', 'Blue'];
-const LOCAL_AVATARS = ['🔴', '🟢', '🟡', '🔵'];
+const LOCAL_AVATARS = C.SEAT_AVATARS;
 
 const MAX_TEXT = 240;
 const MAX_VOICE_BYTES = 800 * 1024;
@@ -177,7 +172,7 @@ class RoomManager {
   /* -------------------------------------------------------------- lobby */
 
   setProfile(socket, p) {
-    const user = this.accounts.setProfile(socket.data.id, { name: cleanName(p.name), avatar: cleanAvatar(p.avatar) });
+    const user = this.accounts.setProfile(socket.data.id, { name: p.name, avatar: p.avatar });
     socket.data.name = user.name;
     socket.data.avatar = user.avatar;
     socket.emit('acct', this.accounts.me(user));
@@ -304,7 +299,7 @@ class RoomManager {
         // walking out counts as a played game (and a loss); a computer finishes it for the others
         this.accounts.recordResult(id, { friends: room.humansAtStart >= 2, won: false, captures: room.game.players[idx].captures });
         socket.emit('acct', this.accounts.me(this.accounts.user(id)));
-        room.seats[idx] = { ...seat, id: null, bot: true, avatar: '🤖', dice: 'classic', connected: true, away: false };
+        room.seats[idx] = { ...seat, id: null, bot: true, avatar: BOTS[0].avatar, dice: 'classic', connected: true, away: false };
       } else {
         room.seats[idx] = null;
       }

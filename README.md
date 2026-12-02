@@ -25,7 +25,7 @@ npm install
 npm run demo       # http://localhost:8190 — phone login shows its code on screen (for trying out)
 npm run dev        # the same, and restarts when you change the server code
 npm start          # the game server only, the way Railway runs it (no website, phone login off unless SMS is set up)
-npm test           # 49 tests: rules, full simulated games, rooms, chat, accounts, friends, live talk, cross-site rules
+npm test           # 52 tests: rules, full simulated games, rooms, chat, accounts, avatars, friends, live talk, cross-site rules
 ```
 
 Needs Node 22.13 or newer (it uses Node's built-in SQLite — no database to install).
@@ -71,6 +71,7 @@ This stops other websites from using your server; it is not a password.
 | **Throw at a player** | Tap a player → pick a tomato, egg, slipper, rose… and it flies across the table at them. |
 | **Voice messages** | Tap 🎤, speak (up to 30 s), Send. Auto-plays for the others, stays in the chat to replay. |
 | **Live voice talk** | Tap 📞 to open your microphone to everyone on the call; 🎙️ mutes. A green ring shows who is speaking. |
+| **Avatars** | 24 profile pictures to choose from on the home screen. Computer players are robots; pass & play seats show a token in their colour. |
 | **Accounts** | Every phone gets an account automatically. Log in with a phone number (or Google) to keep it and get it back on another phone. |
 | **Stats and ranking** | Wins, games and captures are saved. Ranking among your friends, and a top-50 of everyone. Only games with at least two real people are ranked. |
 | **Friends** | Add by 6-letter friend code or by tapping a player in a game. See who is online and invite them with one tap. |
@@ -137,7 +138,7 @@ backend/                      → Railway
   server/rooms.js     Rooms, seats, turn clock, chat, voice clips, live-talk signalling, rewards
   server/accounts.js  SQLite: accounts, login, coins, daily bonus, shop, stats, friends, ranking
   server/social.js    Socket events for account, shop, friends, invites
-  server/catalog.js   Rewards, board and dice themes, stickers, throwables (edit here to add more)
+  server/catalog.js   Rewards, board and dice themes, stickers, throwables, avatars (edit here to add more)
   server/index.js     Express + Socket.IO wiring, settings, which websites may connect
   test/               node --test
   Dockerfile          How Railway builds and starts the server
@@ -149,6 +150,7 @@ frontend/                     → Vercel
   build.js            Vercel build: copies the site to dist/ and writes BACKEND_URL into config.js
   vercel.json         Vercel settings
   vendor/             Socket.IO browser library (same version as the server's)
+  avatars/            Profile pictures (people), robots for computer players, tokens for pass & play
   js/app.js           Screens: home, lobby, game table
   js/board.js         Board drawing, themes, token animation and effects
   js/dice.js          The 3D dice and its throw
@@ -167,3 +169,7 @@ requests like “roll” or “buy this”, so nobody can cheat by editing the p
 
 To add a sticker, theme or throwable, add a line to `backend/server/catalog.js` (dice
 themes also need their colours in `frontend/css/style.css`).
+
+To add an avatar, put a square picture (svg, png, jpg or webp) in `frontend/avatars/` and its
+file name in `AVATARS` in `backend/server/catalog.js`. Both parts have to be deployed for it to
+show up: Vercel for the picture, Railway for the list.

@@ -19,7 +19,7 @@ test.after(async () => {
 });
 
 function player(name, { token } = {}) {
-  const sock = connect(base, { auth: { token: token || `tok-${name}-${Math.random().toString(36).slice(2)}-padding-padding`, name, avatar: '😎' }, transports: ['websocket'] });
+  const sock = connect(base, { auth: { token: token || `tok-${name}-${Math.random().toString(36).slice(2)}-padding-padding`, name, avatar: 'p02.svg' }, transports: ['websocket'] });
   clients.push(sock);
   const p = { sock, name, id: null, me: null, acct: null, room: null, chat: [], rewards: [], invites: [], notices: [], signals: [], left: [], friendsChanged: 0, autoplay: false };
   sock.on('me', (m) => { p.id = m.id; p.me = m; p.acct = m.account; });
@@ -68,8 +68,9 @@ test('on connect the phone gets its account, the catalog and which logins are av
   await until(() => a.acct.coins === 600, 'coins pushed after the bonus');
   assert.ok((await a.ask('acct:daily')).error);
 
-  await a.ask('profile', { name: 'Renamed', avatar: '🦁' });
+  await a.ask('profile', { name: 'Renamed', avatar: 'p07.svg' });
   await until(() => a.acct.name === 'Renamed', 'profile saved');
+  assert.equal(a.acct.avatar, 'p07.svg');
 });
 
 test('a finished friends game pays coins, counts a win and a loss, and shows on the leaderboard', async () => {
@@ -243,7 +244,7 @@ test('friends: add by code, accept, see who is online, invite to a room with one
   const { code } = await a.ask('room:create', { kind: 'friends', mode: 'team' });
   assert.ok((await a.ask('friend:invite', { id: b.id })).ok);
   await until(() => b.invites.length === 1, 'invite delivered');
-  assert.deepEqual(b.invites[0], { from: { id: a.id, name: 'Host', avatar: '😎' }, code, mode: 'team' });
+  assert.deepEqual(b.invites[0], { from: { id: a.id, name: 'Host', avatar: 'p02.svg' }, code, mode: 'team' });
   assert.ok((await a.ask('friend:invite', { id: b.id })).error, 'no invite spam');
   await b.ask('room:join', { code: b.invites[0].code });
   await until(() => a.room.seats.filter(Boolean).length === 2, 'friend joined from the invite');

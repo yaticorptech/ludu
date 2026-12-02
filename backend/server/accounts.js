@@ -11,7 +11,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { DatabaseSync } = require('node:sqlite');
 const C = require('./catalog');
-const { cleanName, cleanAvatar } = require('./util');
+const { cleanName } = require('./util');
 
 const sha = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -118,6 +118,10 @@ class Accounts {
     if (file !== ':memory:') this.db.exec('PRAGMA journal_mode = WAL');
     this.db.exec(SCHEMA);
     this.stmts = new Map();
+    // Avatars used to be emoji and are pictures now: accounts from before get a picture.
+    for (const u of this.all(`SELECT id FROM users WHERE avatar NOT IN (${C.AVATARS.map(() => '?').join(',')})`, ...C.AVATARS)) {
+      this.run('UPDATE users SET avatar = ? WHERE id = ?', C.randomAvatar(), u.id);
+    }
     this.now = opts.now || (() => Date.now());
     this.tz = opts.tz || 'Asia/Kolkata';
     this.otpMode = ['demo', 'sms', 'off'].includes(opts.otpMode) ? opts.otpMode : 'off';
@@ -171,7 +175,7 @@ class Accounts {
         id,
         code,
         cleanName(profile.name),
-        cleanAvatar(profile.avatar),
+        C.isAvatar(profile.avatar) ? profile.avatar : C.randomAvatar(),
         C.START_COINS,
         now,
         now
@@ -193,8 +197,10 @@ class Accounts {
     return { user, tokenHash };
   }
 
+  /** A new name and picture. A picture that is not in the catalog leaves the current one as it is. */
   setProfile(id, profile) {
-    this.run('UPDATE users SET name = ?, avatar = ? WHERE id = ?', cleanName(profile.name), cleanAvatar(profile.avatar), id);
+    this.run('UPDATE users SET name = ? WHERE id = ?', cleanName(profile.name), id);
+    if (C.isAvatar(profile.avatar)) this.run('UPDATE users SET avatar = ? WHERE id = ?', profile.avatar, id);
     return this.user(id);
   }
 
