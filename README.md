@@ -25,7 +25,7 @@ npm install
 npm run demo       # http://localhost:8190 — phone login shows its code on screen (for trying out)
 npm run dev        # the same, and restarts when you change the server code
 npm start          # the game server only, the way Railway runs it (no website, phone login off unless SMS is set up)
-npm test           # 59 tests: rules, full simulated games, rooms, chat, accounts, avatars, friends, live talk, cross-site rules
+npm test           # 69 tests: rules, full simulated games, rooms, chat, accounts, avatars, friends, live talk, cross-site rules
 ```
 
 Needs Node 22.13 or newer (it uses Node's built-in SQLite — no database to install).
@@ -64,7 +64,8 @@ This stops other websites from using your server; it is not a password.
 
 | | |
 |---|---|
-| **Play with Friends** | Create a room, share the 4-letter code or the WhatsApp link, or invite a friend with one tap. 2–4 players. Empty seats can be filled with computer players. |
+| **Play with Friends** | Create a room, share the 4-letter code or the WhatsApp link, or invite a friend with one tap. 2–8 players: the table grows to six and then eight seats as friends join (the host can also set it), and five or more play on a six- or eight-armed board. Empty seats can be filled with computer players. |
+| **Download app** | The home screen has a “Download app” button: the game installs on the phone's home screen straight from the browser (it is a web app, a PWA — no app store). On iPhones the button shows the Safari steps instead. |
 | **Team 2 v 2** | Red + Yellow vs Green + Blue. Partners cannot capture each other. When your four tokens are home your rolls move your partner’s tokens. |
 | **Vs Computer / Pass & Play** | Practice alone, or 2–4 people on one phone. |
 | **Text chat, emoji, stickers** | Free. Stickers are big animated emoji with a caption; they pop up next to the sender on the board. Two packs: 12 general stickers and 43 **Tulu** stickers (their own “ತುಳು Tulu” tab), written in English letters. Spellings and meanings are in `TULU_STICKERS` in `backend/server/catalog.js`. |
@@ -160,6 +161,9 @@ frontend/                     → Vercel
   avatars/            Profile pictures (people), robots for computer players, tokens for pass & play
   js/app.js           Screens: home, lobby, game table
   js/board.js         Board drawing, themes, token animation and effects
+  js/geometry.js      Where every square, yard and seat is on a board with 4, 6 or 8 arms
+  js/install.js       The “Download app” button
+  sw.js, icons/       What makes the site installable as an app
   js/dice.js          The 3D dice and its throw
   js/sound.js         Sound effects (generated in the browser, no audio files)
   css/game.css        Styling of the game table

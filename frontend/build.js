@@ -4,7 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const SITE = ['index.html', 'icon.svg', 'manifest.webmanifest', 'css', 'js', 'vendor', 'avatars'];
+const SITE = ['index.html', 'icon.svg', 'manifest.webmanifest', 'sw.js', 'css', 'js', 'vendor', 'avatars', 'icons'];
 const out = path.join(__dirname, 'dist');
 
 function fail(msg) {

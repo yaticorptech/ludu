@@ -1,7 +1,6 @@
 // Shared client state + tiny DOM helpers.
 export const APP_NAME = 'Ludo Katte';
-export const COLOR_NAMES = ['Red', 'Green', 'Yellow', 'Blue'];
-export const HOME = 56;
+export const COLOR_NAMES = ['Red', 'Green', 'Yellow', 'Blue', 'Pink', 'Teal', 'Orange', 'Purple'];
 /** Address of the game server, set in /config.js. Empty = the address this page came from. */
 export const SERVER = String(window.LUDO_SERVER || '').replace(/\/+$/, '');
 

@@ -8,7 +8,11 @@
   <title>Ludo Katte — play &amp; chat with friends</title>
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="/icon.svg">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Ludo Katte">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -42,7 +46,7 @@
       </div>
 
       <div class="tiles">
-        <button class="tile main" data-act="friends"><b>👥</b><span><strong>Play with Friends</strong><em>Create a room · Classic or Team 2 v 2</em></span></button>
+        <button class="tile main" data-act="friends"><b>👥</b><span><strong>Play with Friends</strong><em>Create a room · 2 to 8 players</em></span></button>
         <button class="tile" data-act="join"><b>🔑</b><span><strong>Join a Room</strong><em>Enter a friend's code</em></span></button>
         <button class="tile" data-act="bots"><b>🤖</b><span><strong>Vs Computer</strong><em>Practise any time</em></span></button>
         <button class="tile" data-act="local"><b>📱</b><span><strong>Pass &amp; Play</strong><em>One phone, 2–4 players</em></span></button>
@@ -53,6 +57,7 @@
         <button data-act="leaderboard"><b>🏆</b><span>Ranking</span></button>
         <button data-act="shop"><b>🛍️</b><span>Shop</span></button>
       </div>
+      <button class="btn install" id="install-btn" hidden><b>📲</b><span><strong>Download app</strong><em>Free · installs on your home screen</em></span></button>
       <div class="home-foot">
         <button class="link" id="btn-rules">How to play</button>
         <span id="conn" class="conn">Connecting…</span>
@@ -69,6 +74,11 @@
       <div class="seg" id="lb-mode">
         <button data-mode="classic">Classic</button>
         <button data-mode="team">Team 2 v 2</button>
+      </div>
+      <div class="seg small" id="lb-size" aria-label="Seats at the table">
+        <button data-size="4">Table of 4</button>
+        <button data-size="6">Table of 6</button>
+        <button data-size="8">Table of 8</button>
       </div>
       <p class="hint" id="lb-hint"></p>
       <div class="lseats" id="lb-seats"></div>
@@ -92,18 +102,12 @@
       </header>
       <div class="away" id="g-away" hidden>You are on auto-play. <button>I'm back</button></div>
       <div class="table">
-        <div class="prow">
-          <div class="seat empty" data-pos="tl"></div>
-          <div class="seat empty" data-pos="tr"></div>
-        </div>
+        <div class="prows" id="seats-top"></div>
         <div class="board" id="board">
           <svg viewBox="0 0 15 15" role="img" aria-label="Ludo board"></svg>
           <div class="toks"></div>
         </div>
-        <div class="prow">
-          <div class="seat empty" data-pos="bl"></div>
-          <div class="seat empty" data-pos="br"></div>
-        </div>
+        <div class="prows" id="seats-bot"></div>
       </div>
     </section>
   </div>

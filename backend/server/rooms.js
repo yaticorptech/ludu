@@ -11,8 +11,12 @@ const { chooseMove } = require('./bot');
 const { clamp, handler } = require('./util');
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O/1/I
-const SEAT_ORDER = [0, 2, 1, 3]; // second player sits opposite (and is your partner in team mode)
-const BOTS = ['Chitti', 'Bolt', 'Pixel', 'Gizmo'].map((name, i) => ({ name, avatar: C.BOT_AVATARS[i] }));
+// Where people sit as they arrive, by table size: the second player sits opposite (and is your
+// partner in team mode), the next ones fill the gaps.
+const SEAT_ORDER = { 4: [0, 2, 1, 3], 6: [0, 3, 1, 4, 2, 5], 8: [0, 4, 2, 6, 1, 5, 3, 7] };
+const SIZES = E.SIZES; // a table seats 4, 6 or 8
+const sizeFor = (players) => SIZES.find((s) => s >= players) || SIZES[SIZES.length - 1];
+const BOTS = ['Chitti', 'Bolt', 'Pixel', 'Gizmo', 'Sparky', 'Nano', 'Robo', 'Turbo'].map((name, i) => ({ name, avatar: C.BOT_AVATARS[i] }));
 const LOCAL_NAMES = ['Red', 'Green', 'Yellow', 'Blue'];
 const LOCAL_AVATARS = C.SEAT_AVATARS;
 
@@ -81,6 +85,7 @@ class RoomManager {
     on('room:bot', (p) => this.setBot(socket, p.seat, !!p.on));
     on('room:kick', (p) => this.kick(socket, p.seat));
     on('room:mode', (p) => this.setMode(socket, p.mode));
+    on('room:size', (p) => this.setSize(socket, p.size));
     on('room:start', () => this.start(socket));
     on('room:again', () => this.again(socket));
     on('game:roll', () => this.roll(socket));
@@ -142,6 +147,7 @@ class RoomManager {
       code: room.code,
       kind: room.kind,
       mode: room.mode,
+      size: room.seats.length, // seats at the table: 4, 6 or 8
       status: room.status,
       hostId: room.hostId,
       gameNo: room.gameNo,
@@ -199,7 +205,7 @@ class RoomManager {
       mode,
       hostId: id,
       status: 'lobby', // 'lobby' | 'playing' | 'over'
-      seats: [null, null, null, null], // index = colour
+      seats: [null, null, null, null], // index = colour; a friends table can grow to 6 or 8 seats
       game: null,
       gameNo: 0,
       chat: [],
@@ -259,7 +265,9 @@ class RoomManager {
     } else {
       if (room.kind !== 'friends') return { error: 'That is a private game' };
       if (room.status !== 'lobby') return { error: 'That game has already started' };
-      const free = SEAT_ORDER.find((i) => !room.seats[i]);
+      // a full table makes room for one more, up to eight (team games stay at four)
+      if (room.seats.every(Boolean) && room.mode !== 'team' && room.seats.length < 8) this.resize(room, room.seats.length + 2);
+      const free = SEAT_ORDER[room.seats.length].find((i) => !room.seats[i]);
       if (free === undefined) return { error: 'Room is full' };
       room.seats[free] = this.human(socket);
       this.system(room, `${socket.data.name} joined`);
@@ -364,7 +372,7 @@ class RoomManager {
     const room = this.roomOf(socket.data.id);
     if (!room || room.kind !== 'friends' || room.status !== 'lobby') return { error: 'Seats are locked' };
     const to = Number(seatNo);
-    if (!Number.isInteger(to) || to < 0 || to > 3) return { error: 'Bad seat' };
+    if (!Number.isInteger(to) || to < 0 || to >= room.seats.length) return { error: 'Bad seat' };
     if (room.seats[to]) return { error: 'That seat is taken' };
     const from = room.seats.findIndex((s) => s && s.id === socket.data.id);
     if (from < 0) return { error: 'You are not in this room' };
@@ -377,7 +385,7 @@ class RoomManager {
     const { room, error } = this.hostLobby(socket);
     if (error) return { error };
     const i = Number(seatNo);
-    if (!Number.isInteger(i) || i < 0 || i > 3) return { error: 'Bad seat' };
+    if (!Number.isInteger(i) || i < 0 || i >= room.seats.length) return { error: 'Bad seat' };
     if (on) {
       if (room.seats[i]) return { error: 'That seat is taken' };
       room.seats[i] = this.bot(room);
@@ -408,7 +416,38 @@ class RoomManager {
   setMode(socket, mode) {
     const { room, error } = this.hostLobby(socket);
     if (error) return { error };
+    if (mode === 'team' && !this.resize(room, 4)) return { error: 'Team 2 v 2 is for four players — there are more at this table' };
     room.mode = mode === 'team' ? 'team' : 'classic';
+    this.push(room);
+  }
+
+  /**
+   * Change how many seats the table has (4, 6 or 8), keeping everybody in the order they sit in.
+   * Seats that still exist keep their player; players on seats that disappear move to free ones.
+   * False when the players do not fit.
+   */
+  resize(room, size) {
+    if (!SIZES.includes(size)) return false;
+    if (size === room.seats.length) return true;
+    const moved = room.seats.slice(size).filter(Boolean);
+    const seats = room.seats.slice(0, size);
+    while (seats.length < size) seats.push(null);
+    for (const s of moved) {
+      const free = SEAT_ORDER[size].find((i) => !seats[i]);
+      if (free === undefined) return false;
+      seats[free] = s;
+    }
+    room.seats = seats;
+    return true;
+  }
+
+  setSize(socket, size) {
+    const { room, error } = this.hostLobby(socket);
+    if (error) return { error };
+    const to = Number(size);
+    if (!SIZES.includes(to)) return { error: 'A table has 4, 6 or 8 seats' };
+    if (to > 4 && room.mode === 'team') return { error: 'Team 2 v 2 is played at a table of four' };
+    if (!this.resize(room, to)) return { error: 'Too many players for a smaller table' };
     this.push(room);
   }
 
@@ -418,7 +457,22 @@ class RoomManager {
     const n = room.seats.filter(Boolean).length;
     if (room.mode === 'team' && n !== 4) return { error: 'Team games need 4 players — add computer players or invite friends' };
     if (n < 2) return { error: 'Need at least 2 players' };
+    this.fitTable(room);
     this.startGame(room);
+  }
+
+  /**
+   * Before a game: the board is as small as the players allow (four or fewer play on the classic
+   * board), so nobody walks around empty arms. Players keep their order around the table.
+   */
+  fitTable(room) {
+    const players = room.seats.filter(Boolean);
+    const size = sizeFor(players.length);
+    if (size >= room.seats.length) return;
+    const seats = Array(size).fill(null);
+    const spots = players.length === 2 ? [0, size / 2] : players.map((_, i) => i);
+    players.forEach((p, i) => (seats[spots[i]] = p));
+    room.seats = seats;
   }
 
   again(socket) {
@@ -443,7 +497,7 @@ class RoomManager {
 
   startGame(room) {
     const colors = room.seats.map((s, i) => (s ? i : -1)).filter((i) => i >= 0);
-    room.game = E.createGame({ colors, teamMode: room.mode === 'team' });
+    room.game = E.createGame({ colors, teamMode: room.mode === 'team', arms: room.seats.length });
     room.humansAtStart = new Set(this.humans(room).map((s) => s.id)).size;
     room.gameNo++;
     room.status = 'playing';
@@ -500,14 +554,14 @@ class RoomManager {
     this.push(room);
   }
 
-  animMs(events) {
+  animMs(events, home) {
     let ms = 0;
     for (const e of events) {
       if (e.type === 'roll') ms += 1150; // the dice is thrown onto the board and read
       else if (e.type === 'move') {
         ms += e.from === E.YARD ? 300 : (e.to - e.from) * 160 + 120;
         if (e.captures.length) ms += 520;
-        else if (e.to === E.HOME) ms += 380;
+        else if (e.to === home) ms += 380;
       } else if (e.type === 'void' || e.type === 'nomove') ms += 650;
       else if (e.type === 'finish') ms += 600;
     }
@@ -522,7 +576,7 @@ class RoomManager {
       this.settle(room);
       if (room.kind === 'friends') this.system(room, this.resultLine(room));
     } else {
-      this.plan(room, this.animMs(events));
+      this.plan(room, this.animMs(events, room.game.home));
     }
     this.push(room, events);
   }

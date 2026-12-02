@@ -46,7 +46,7 @@ test('avatars: every picture in the catalog is a file of the website, and none i
   }
   assert.deepEqual(fs.readdirSync(dir).filter((f) => !f.startsWith('.')).sort(), [...listed].sort(), 'no picture without a catalog entry');
   assert.ok(C.AVATARS.length >= 20, 'plenty to choose from');
-  assert.equal(C.BOT_AVATARS.length, 4);
+  assert.equal(C.BOT_AVATARS.length, 8, 'a table of eight can be one person and seven computers');
   assert.equal(C.SEAT_AVATARS.length, 4);
   assert.equal(C.publicCatalog.avatars, C.AVATARS, 'phones are told which pictures they can choose');
   assert.ok(C.isAvatar('p01.svg'));

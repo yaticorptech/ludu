@@ -33,7 +33,7 @@ const DICE = [
 // Profile pictures: each one is a file in frontend/avatars/. To add one, put the picture there
 // (svg, png, jpg or webp, square) and its file name in this list.
 const AVATARS = Array.from({ length: 24 }, (_, i) => `p${String(i + 1).padStart(2, '0')}.svg`);
-const BOT_AVATARS = ['bot1.svg', 'bot2.svg', 'bot3.svg', 'bot4.svg']; // computer players
+const BOT_AVATARS = Array.from({ length: 8 }, (_, i) => `bot${i + 1}.svg`); // computer players
 const SEAT_AVATARS = ['pawn0.svg', 'pawn1.svg', 'pawn2.svg', 'pawn3.svg']; // pass & play: red, green, yellow, blue
 
 const isAvatar = (v) => AVATARS.includes(v);

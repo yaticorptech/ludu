@@ -1,7 +1,8 @@
 // Ludo Katte — screens, lobby and the game table.
-import { $, $$, S, h, toast, sleep, store, clamp, controls, myColor, ask, fmtCoins, coinIcon, avatar, setAvatar, COLOR_NAMES, HOME, APP_NAME, SERVER } from './state.js';
+import { $, $$, S, h, toast, sleep, store, clamp, controls, myColor, ask, fmtCoins, coinIcon, avatar, setAvatar, COLOR_NAMES, APP_NAME, SERVER } from './state.js';
 import { modal, closeModal, option } from './ui.js';
 import * as board from './board.js';
+import { seatRows } from './geometry.js';
 import * as chat from './chat.js';
 import * as talk from './talk.js';
 import * as account from './account.js';
@@ -9,11 +10,11 @@ import * as friends from './friends.js';
 import * as shop from './shop.js';
 import * as dice from './dice.js';
 import * as sound from './sound.js';
+import * as installer from './install.js';
 import { sfx, buzz, isMuted, setMuted, unlockAudio } from './sound.js';
 
-const MEDALS = ['🥇', '🥈', '🥉', '4th'];
-const POSITIONS = ['bl', 'tl', 'tr', 'br']; // clockwise, starting from my own corner
-const TURN_GLOW = ['#e5484d', '#2fb170', '#f2b01e', '#3d7df6']; // light behind the board, by player colour
+const medal = (place) => ['🥇', '🥈', '🥉'][place] || `${place + 1}th`; // place 0 = the winner
+const TURN_GLOW = ['#e5484d', '#2fb170', '#f2b01e', '#3d7df6', '#ec5fa9', '#17b6c9', '#ff7d33', '#8e5bd9']; // light behind the board, by player colour
 
 /* ------------------------------------------------------------- profile */
 
@@ -105,7 +106,7 @@ const homeActions = {
       h(
         'div',
         { class: 'opts' },
-        option('🎯', 'Classic', 'Every player for themselves · 2 to 4 players', () => createRoom({ kind: 'friends', mode: 'classic' })),
+        option('🎯', 'Classic', 'Every player for themselves · 2 to 8 players', () => createRoom({ kind: 'friends', mode: 'classic' })),
         option('🤝', 'Team 2 v 2', 'You and a partner against two rivals', () => createRoom({ kind: 'friends', mode: 'team' })),
         h('p', { class: 'hint', text: 'You get a room code to share. Chat, stickers, voice messages and live talk are free inside the room.' })
       )
@@ -193,8 +194,8 @@ function lobbySeat(c) {
       h(
         'div',
         { class: 'acts' },
-        h('button', { class: 'mini', text: 'Sit here', onclick: () => ask('room:seat', { seat: c }) }),
-        host && h('button', { class: 'mini alt', text: '+ Computer', onclick: () => ask('room:bot', { seat: c, on: true }) })
+        h('button', { class: 'mini', text: r.size > 4 ? 'Sit' : 'Sit here', 'aria-label': `Sit on ${COLOR_NAMES[c]}`, onclick: () => ask('room:seat', { seat: c }) }),
+        host && h('button', { class: 'mini alt', text: r.size > 4 ? '+ CPU' : '+ Computer', 'aria-label': `Add a computer player on ${COLOR_NAMES[c]}`, onclick: () => ask('room:bot', { seat: c, on: true }) })
       )
     );
   }
@@ -210,9 +211,19 @@ function renderLobby() {
     b.classList.toggle('on', b.dataset.mode === r.mode);
     b.disabled = !host;
   });
+  $$('#lb-size button').forEach((b) => {
+    const size = Number(b.dataset.size);
+    b.classList.toggle('on', size === r.size);
+    b.disabled = !host || (r.mode === 'team' && size > 4);
+  });
   $('#lb-hint').textContent =
-    r.mode === 'team' ? 'Team A (Red + Yellow) plays Team B (Green + Blue). Tap an empty seat to switch teams.' : 'Every player for themselves. 2 to 4 players.';
-  $('#lb-seats').replaceChildren(...[0, 1, 3, 2].map(lobbySeat)); // drawn like the board: red, green / blue, yellow
+    r.mode === 'team'
+      ? 'Team A (Red + Yellow) plays Team B (Green + Blue). Tap an empty seat to switch teams.'
+      : 'Every player for themselves. 2 to 8 players — the table grows when more friends join.';
+  // drawn like the board, clockwise: the first half of the seats on top, the rest back along the bottom
+  const order = r.seats.map((_, c) => (c < r.size / 2 ? c : r.size + r.size / 2 - 1 - c));
+  $('#lb-seats').className = `lseats s${r.size}`;
+  $('#lb-seats').replaceChildren(...order.map(lobbySeat));
 
   const ready = r.mode === 'team' ? n === 4 : n >= 2;
   const start = $('#lb-start');
@@ -236,30 +247,43 @@ let lastAlert = '';
 let rollSent = false;
 let reward = null; // coins earned in the game that just ended
 
+/** One player's place beside the board: avatar, name, what they are doing, and the dice when it is their turn. */
+function seatPanel(el, c) {
+  const P = { el, av: h('div', { class: 'av' }), nm: h('div', { class: 'nm' }), st: h('div', { class: 'st' }), dice: dice.createDie(), bar: h('i'), mic: h('span', { class: 'mic', hidden: true }) };
+  el.className = `seat c${c}`;
+  el.append(P.av, h('div', { class: 'meta' }, P.nm, P.st), P.dice, h('div', { class: 'tbar' }, P.bar), P.mic);
+  P.dice.addEventListener('click', (e) => {
+    e.stopPropagation();
+    tryRoll(c);
+  });
+  el.onclick = () => friends.openCard(c);
+  return P;
+}
+
 function setupGame() {
   const r = S.room;
+  const n = r.seats.length; // 4, 6 or 8 places around the board
   const mine = myColor();
-  const viewColor = mine == null ? 3 : mine;
-  $$('#scr-game .seat').forEach((el) => {
-    el.replaceChildren();
-    el.className = 'seat empty';
-    el.onclick = null;
-  });
+  const viewColor = mine == null ? n - 1 : mine;
+  const scr = $('#scr-game');
+  scr.classList.toggle('t6', n === 6);
+  scr.classList.toggle('t8', n === 8);
+  $('.table').style.setProperty('--rows', n / 2);
   panels.length = 0;
-  for (let c = 0; c < 4; c++) {
-    if (!r.seats[c] || !r.game.players[c]) continue;
-    const pos = POSITIONS[(c - viewColor + 4) % 4];
-    const el = $(`#scr-game .seat[data-pos="${pos}"]`);
-    const P = { el, av: h('div', { class: 'av' }), nm: h('div', { class: 'nm' }), st: h('div', { class: 'st' }), dice: dice.createDie(), bar: h('i'), mic: h('span', { class: 'mic', hidden: true }) };
-    el.className = `seat c${c}`;
-    el.append(P.av, h('div', { class: 'meta' }, P.nm, P.st), P.dice, h('div', { class: 'tbar' }, P.bar), P.mic);
-    P.dice.addEventListener('click', (e) => {
-      e.stopPropagation();
-      tryRoll(c);
+  // my own seat is bottom-left; the others follow clockwise, up the left side and down the right
+  const above = [];
+  const below = [];
+  seatRows(n).forEach((row, i) => {
+    const pair = row.seats.map((k, side) => {
+      const c = (viewColor + k) % n;
+      const el = h('div', { class: 'seat empty', 'data-pos': `${row.where[0]}${side ? 'r' : 'l'}`, style: `grid-area: ${i + 1} / ${side ? 3 : 1}` });
+      if (r.seats[c] && r.game.players[c]) panels[c] = seatPanel(el, c);
+      return el;
     });
-    el.onclick = () => friends.openCard(c);
-    panels[c] = P;
-  }
+    (row.where === 'top' ? above : below).push(h('div', { class: 'prow' }, pair));
+  });
+  $('#seats-top').replaceChildren(...above);
+  $('#seats-bot').replaceChildren(...below);
   shop.applyTheme();
   board.setup(r.game, viewColor);
   closeModal();
@@ -382,7 +406,7 @@ function statusText(c) {
   const pl = g.players[c];
   const mine = controls(c);
   const active = !g.over && g.turn === c;
-  if (!g.teamMode && pl.rank && (g.over || pl.tokens.every((t) => t === HOME))) return `${MEDALS[pl.rank - 1]} place`;
+  if (!g.teamMode && pl.rank && (g.over || pl.tokens.every((t) => t === g.home))) return `${medal(pl.rank - 1)} place`;
   if (g.over && g.teamMode) return c % 2 === g.winnerTeam ? '🏆 Winner' : '';
   if (active) {
     if (mine) return g.phase === 'roll' ? (r.kind === 'local' ? 'Tap dice' : 'Your turn') : 'Move!';
@@ -423,7 +447,7 @@ function renderGame() {
   $('#g-sub').textContent = r.kind === 'friends' ? (r.mode === 'team' ? 'TEAM 2 v 2 · ROOM' : 'ROOM') : r.mode === 'team' ? 'TEAM 2 v 2' : 'CLASSIC';
   $('#g-code').textContent = r.kind === 'friends' ? r.code : r.kind === 'bots' ? 'vs Computer' : 'Pass & Play';
 
-  for (let c = 0; c < 4; c++) {
+  for (let c = 0; c < r.seats.length; c++) {
     const P = panels[c];
     const s = r.seats[c];
     if (!P || !s) continue;
@@ -539,7 +563,7 @@ function showGameOver(celebrate = false) {
     title = controls(g.ranks[0]) && r.kind !== 'local' ? 'You win! 🎉' : `${name(g.ranks[0])} wins!`;
     g.ranks.forEach((c, i) => {
       const caps = g.players[c].captures;
-      rows.push(h('div', { class: `rank c${c}${i === 0 ? ' win' : ''}` }, h('b', { text: MEDALS[i] }), avatar(r.seats[c].avatar, 'sm'), h('span', { text: name(c) }), h('em', { text: `${caps} capture${caps === 1 ? '' : 's'}` })));
+      rows.push(h('div', { class: `rank c${c}${i === 0 ? ' win' : ''}` }, h('b', { text: medal(i) }), avatar(r.seats[c].avatar, 'sm'), h('span', { text: name(c) }), h('em', { text: `${caps} capture${caps === 1 ? '' : 's'}` })));
     });
   }
   const body = h(
@@ -742,7 +766,12 @@ function boot() {
   $('#acct-btn').addEventListener('click', () => account.openAccount());
 
   $('#lb-leave').addEventListener('click', () => leaveRoom(false));
-  $$('#lb-mode button').forEach((b) => b.addEventListener('click', () => ask('room:mode', { mode: b.dataset.mode })));
+  const lobbyAsk = async (event, payload) => {
+    const res = await ask(event, payload);
+    if (res.error) toast(res.error);
+  };
+  $$('#lb-mode button').forEach((b) => b.addEventListener('click', () => lobbyAsk('room:mode', { mode: b.dataset.mode })));
+  $$('#lb-size button').forEach((b) => b.addEventListener('click', () => lobbyAsk('room:size', { size: Number(b.dataset.size) })));
   $('#lb-start').addEventListener('click', async () => {
     const res = await ask('room:start');
     if (res.error) toast(res.error);
@@ -787,6 +816,7 @@ function boot() {
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && S.room && S.room.status !== 'lobby') renderGame();
   });
+  installer.init();
   window.ludo = { talk, sound, state: S }; // handy in the browser console
   connect();
 }
