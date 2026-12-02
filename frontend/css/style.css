@@ -265,6 +265,17 @@ body.has-dock .screen { padding-bottom: calc(78px + var(--safe-b)); }
 .voice .dur { font-size: 12px; opacity: 0.85; font-variant-numeric: tabular-nums; }
 .voice.dead { opacity: 0.4; }
 @keyframes wave { to { transform: scaleY(0.35); } }
+/* who the next message goes to: everyone, my team, or one particular player */
+.to-row { display: flex; align-items: center; gap: 6px; overflow-x: auto; padding: 8px 10px 0; scrollbar-width: none; }
+.to-label { flex: none; font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.to-row .to { flex: none; display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 11px 0 4px; border-radius: 16px; border: 1.5px solid var(--line); background: none; color: var(--ink); font-size: 13px; font-weight: 700; }
+.to-row .to.plain { padding-left: 11px; }
+.to-row .to .av.sm { width: 22px; height: 22px; box-shadow: none; }
+.to-row .to.on { border-color: var(--tc, var(--accent)); background: rgba(255, 255, 255, 0.12); box-shadow: 0 0 0 1px var(--tc, var(--accent)); }
+.to-note { margin: 0; padding: 6px 12px 0; font-size: 12px; font-weight: 600; color: #ffd27a; }
+.to-strip { display: flex; gap: 2px; overflow-x: auto; padding: 2px 8px 0; scrollbar-width: none; }
+.to-strip button { flex: none; border: 0; background: none; font-size: 22px; padding: 2px 5px; }
+.msg.direct .bub { outline: 1.5px dashed rgba(255, 210, 122, 0.55); outline-offset: 1px; }
 .phrases { display: flex; gap: 6px; overflow-x: auto; padding: 6px 10px; scrollbar-width: none; }
 .phrases button { flex: none; padding: 4px 11px; border-radius: 16px; border: 1px solid var(--line); background: none; font-size: 13px; font-weight: 600; }
 .emoji-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; max-height: 148px; overflow-y: auto; padding: 6px 8px; border-top: 1px solid var(--line); }

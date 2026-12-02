@@ -16,8 +16,10 @@ const SILENCE = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfA
 let hooks = { anchor: () => null };
 let open = false;
 let unread = 0;
-let scope = 'all';
+let scope = 'all'; // who gets what I send: 'all', 'team' (my team only) or 'direct' (one player only)
+let target = null; // for 'direct': the seat of that player
 let teamAllowed = false;
+const dest = () => (scope === 'direct' ? { scope, to: target } : { scope });
 let autoplay = store.get('autoplay') !== false;
 
 /* ------------------------------------------------------------ playback */
@@ -92,7 +94,7 @@ async function startRecording() {
   // A format can claim support and still fail to encode, so fall through to the next one on error.
   const formats = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'].filter((t) => MediaRecorder.isTypeSupported(t));
   formats.push(''); // last resort: let the browser choose
-  const r = { mr: null, stream, chunks: [], t0: performance.now(), dur: 0, cancelled: false, failed: false, scope };
+  const r = { mr: null, stream, chunks: [], t0: performance.now(), dur: 0, cancelled: false, failed: false, dest: dest() };
   rec = r;
 
   const begin = (i) => {
@@ -164,14 +166,14 @@ function finishRecording(r) {
   if (r.cancelled) return;
   if (r.failed) return toast('Voice recording is not supported in this browser');
   if (r.dur < 0.6) return toast('Too short — tap the mic, speak, then tap Send');
-  sendVoice(new Blob(r.chunks, { type: r.mr.mimeType || 'audio/webm' }), r.dur, r.scope);
+  sendVoice(new Blob(r.chunks, { type: r.mr.mimeType || 'audio/webm' }), r.dur, r.dest);
 }
 
-async function sendVoice(blob, dur, sc) {
+async function sendVoice(blob, dur, to) {
   if (!blob.size) return toast('The recording was empty');
   if (blob.size > MAX_BYTES) return toast('That voice message is too long (30 seconds max)');
   const audio = await blob.arrayBuffer();
-  const res = await ask('chat:send', { kind: 'voice', audio, mime: blob.type || 'audio/webm', dur: Math.round(dur * 10) / 10, scope: sc });
+  const res = await ask('chat:send', { kind: 'voice', audio, mime: blob.type || 'audio/webm', dur: Math.round(dur * 10) / 10, ...to });
   if (res.error) toast(res.error);
 }
 
@@ -181,13 +183,14 @@ function pickedFile(e) {
   if (!file) return;
   if (!file.type.startsWith('audio/')) return toast('Please choose an audio recording');
   const probe = new Audio();
+  const to = dest();
   const url = URL.createObjectURL(file);
   let done = false;
   const go = (dur) => {
     if (done) return;
     done = true;
     URL.revokeObjectURL(url);
-    sendVoice(file, Number.isFinite(dur) ? Math.min(dur, MAX_SEC) : 0, scope);
+    sendVoice(file, Number.isFinite(dur) ? Math.min(dur, MAX_SEC) : 0, to);
   };
   probe.addEventListener('loadedmetadata', () => go(probe.duration));
   probe.addEventListener('error', () => go(0));
@@ -310,10 +313,16 @@ function messageEl(m) {
   if (m.kind === 'sys') return { row: h('div', { class: 'msg sys', text: m.text }) };
   const mine = m.from === S.me;
   const voice = m.kind === 'voice' ? voiceButton(m) : null;
-  const label = mine ? (m.scope === 'team' ? 'to my team' : '') : m.name + (m.scope === 'team' ? ' · team only' : '');
+  const label = mine
+    ? m.scope === 'team'
+      ? 'to my team'
+      : m.scope === 'direct'
+        ? `🔒 only to ${m.toName}`
+        : ''
+    : m.name + (m.scope === 'team' ? ' · team only' : m.scope === 'direct' ? ' · 🔒 only to you' : '');
   const row = h(
     'div',
-    { class: `msg c${m.seat}${mine ? ' mine' : ''}` },
+    { class: `msg c${m.seat}${mine ? ' mine' : ''}${m.scope === 'direct' ? ' direct' : ''}` },
     !mine && avatar(m.avatar, 'sm'),
     m.kind === 'sticker'
       ? h('div', { class: 'bub plain' }, label && h('div', { class: 'who', text: label }), stickerEl(m.sticker))
@@ -354,7 +363,7 @@ export function receive(m, fromHistory = false) {
     if (!open) setUnread(unread + 1);
   }
   if (m.kind === 'sticker') popSticker(hooks.anchor(m.seat), m.sticker);
-  else bubble(hooks.anchor(m.seat), m.kind === 'voice' ? `🎤 Voice message${m.dur ? ' ' + fmtTime(m.dur) : ''}` : m.text);
+  else bubble(hooks.anchor(m.seat), (m.scope === 'direct' ? '🔒 ' : '') + (m.kind === 'voice' ? `🎤 Voice message${m.dur ? ' ' + fmtTime(m.dur) : ''}` : m.text));
   if (m.kind === 'voice' && !mine && autoplay && !rec) {
     queue.push({ m, el: voice });
     playNext();
@@ -388,14 +397,40 @@ export function setContext({ visible, team }) {
     if (rec) stopRecording(true);
   }
   teamAllowed = !!team;
-  $('#scope').hidden = !teamAllowed;
-  if (!teamAllowed && scope !== 'all') setScope('all');
+  renderTargets();
 }
 
-function setScope(s) {
+/** The "To" row: everyone, my team, or one particular player — and what the message box says about it. */
+function renderTargets() {
+  const r = S.room;
+  const others = r ? r.seats.map((s, c) => ({ s, c })).filter(({ s }) => s && !s.bot && s.id && s.id !== S.me) : [];
+  if (scope === 'direct' && !others.some((o) => o.c === target)) scope = 'all'; // that player has left
+  if (scope === 'team' && !teamAllowed) scope = 'all';
+  if (scope !== 'direct') target = null;
+  const chip = (cls, on, pick, ...label) => h('button', { type: 'button', class: `to ${cls}${on ? ' on' : ''}`, 'aria-pressed': on ? 'true' : 'false', onclick: pick }, label);
+  const row = $('#to-row');
+  row.hidden = !others.length; // nobody else here yet: nothing to choose
+  const chips = [h('span', { class: 'to-label', text: 'To' }), chip('plain', scope === 'all', () => setScope('all'), 'Everyone')];
+  if (teamAllowed) chips.push(chip('plain', scope === 'team', () => setScope('team'), 'My team'));
+  for (const { s, c } of others) chips.push(chip(`c${c}`, scope === 'direct' && target === c, () => setScope('direct', c), avatar(s.avatar, 'sm'), h('span', { text: s.name })));
+  row.replaceChildren(...chips);
+  const one = scope === 'direct' && r ? r.seats[target] : null;
+  $('#msg').placeholder = one ? `Message ${one.name} only` : scope === 'team' ? 'Message your team only' : 'Type a message';
+  $('#to-emoji').hidden = !one;
+  if (one) $('#to-note').textContent = `🔒 Only ${one.name} sees what you send now — messages, emoji, stickers and voice.`;
+}
+
+function setScope(s, seat = null) {
   scope = s;
-  $$('#scope button').forEach((b) => b.classList.toggle('on', b.dataset.scope === s));
-  $('#msg').placeholder = s === 'team' ? 'Message your team only' : 'Type a message';
+  target = s === 'direct' ? seat : null;
+  renderTargets();
+}
+
+/** Open the chat set up to write to one particular player (from that player's card). */
+export function openTo(seat) {
+  setOpen(true);
+  setScope('direct', seat);
+  $('#msg').focus();
 }
 
 function setOpen(v) {
@@ -408,6 +443,7 @@ function setOpen(v) {
   } else {
     $('#picker').hidden = true;
     $('#msg').blur();
+    if (scope === 'direct') setScope('all'); // writing to one player is chosen afresh each time
   }
 }
 
@@ -420,7 +456,7 @@ export function setCatalog() {
     const label = st.en ? `${st.text} — ${st.en}` : st.text;
     const btn = h('button', { type: 'button', title: st.en || null, 'aria-label': `Send sticker: ${label}` }, stickerEl(st.id));
     btn.addEventListener('click', async () => {
-      const res = await ask('chat:send', { kind: 'sticker', sticker: st.id, scope });
+      const res = await ask('chat:send', { kind: 'sticker', sticker: st.id, ...dest() });
       if (res.error) toast(res.error);
       else $('#picker').hidden = true;
     });
@@ -431,7 +467,7 @@ export function setCatalog() {
 async function sendText(text) {
   const clean = text.trim();
   if (!clean) return false;
-  const res = await ask('chat:send', { kind: 'text', text: clean, scope });
+  const res = await ask('chat:send', { kind: 'text', text: clean, ...dest() });
   if (res.error) {
     toast(res.error);
     return false;
@@ -446,6 +482,24 @@ export function init(options) {
   for (const e of QUICK) {
     quick.append(h('button', { type: 'button', text: e, 'aria-label': `Send ${e}`, onclick: () => ask('chat:send', { kind: 'react', text: e }) }));
   }
+  // the same emoji, for the one player picked in the "To" row
+  const toEmoji = $('#to-emoji');
+  toEmoji.append(h('p', { class: 'to-note', id: 'to-note' }));
+  const strip = h('div', { class: 'to-strip' });
+  for (const e of QUICK) {
+    strip.append(
+      h('button', {
+        type: 'button',
+        text: e,
+        'aria-label': `Send ${e} to this player only`,
+        onclick: async () => {
+          const res = await ask('chat:send', { kind: 'react', text: e, ...dest() });
+          if (res.error) toast(res.error);
+        },
+      })
+    );
+  }
+  toEmoji.append(strip);
   const phrases = $('#phrases');
   for (const p of PHRASES) phrases.append(h('button', { type: 'button', text: p, onclick: () => sendText(p) }));
 
@@ -491,7 +545,6 @@ export function init(options) {
   $('#rec-cancel').addEventListener('click', () => stopRecording(true));
   $('#rec-send').addEventListener('click', () => stopRecording(false));
   $('#voice-file').addEventListener('change', pickedFile);
-  $$('#scope button').forEach((b) => b.addEventListener('click', () => setScope(b.dataset.scope)));
 
   const auto = $('#autoplay');
   auto.checked = autoplay;

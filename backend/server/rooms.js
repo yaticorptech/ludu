@@ -694,6 +694,7 @@ class RoomManager {
   }
 
   canSee(room, msg, id) {
+    if (msg.scope === 'direct') return id === msg.from || id === msg.toId; // for one player only
     if (msg.scope !== 'team') return true;
     const seat = room.seats.findIndex((s) => s && !s.bot && s.id === id);
     return seat >= 0 && E.teamOf(seat) === msg.team;
@@ -717,6 +718,14 @@ class RoomManager {
     if (seatNo < 0) return { error: 'You are not in this room' };
     const seat = room.seats[seatNo];
     const teamChat = m.scope === 'team' && room.mode === 'team' && room.status !== 'lobby';
+    // "direct": a message, emoji, sticker or voice clip for one player — nobody else gets it
+    let direct = null;
+    if (m.scope === 'direct' && m.kind !== 'throw') {
+      const to = Number(m.to);
+      const other = Number.isInteger(to) ? room.seats[to] : null;
+      if (!other || other.bot || !other.id || other.id === id) return { error: 'Pick a player to send it to' };
+      direct = { seat: to, id: other.id, name: other.name };
+    }
     const msg = {
       id: ++room.seq,
       kind: m.kind,
@@ -724,10 +733,11 @@ class RoomManager {
       seat: seatNo,
       name: seat.name,
       avatar: seat.avatar,
-      scope: teamChat ? 'team' : 'all',
+      scope: direct ? 'direct' : teamChat ? 'team' : 'all',
       ts: now,
     };
-    if (teamChat) msg.team = E.teamOf(seatNo);
+    if (direct) Object.assign(msg, { to: direct.seat, toId: direct.id, toName: direct.name });
+    else if (teamChat) msg.team = E.teamOf(seatNo);
 
     if (m.kind === 'text') {
       const text = String(m.text == null ? '' : m.text)
@@ -774,7 +784,7 @@ class RoomManager {
     room.lastActive = now;
     if (msg.kind !== 'react' && msg.kind !== 'throw') this.keep(room, msg);
 
-    if (msg.scope === 'team') {
+    if (msg.scope === 'team' || msg.scope === 'direct') {
       for (const s of room.seats) {
         if (!s || s.bot) continue;
         const sock = this.sockets.get(s.id);

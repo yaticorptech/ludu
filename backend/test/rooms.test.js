@@ -293,3 +293,60 @@ test('turn clock: an idle player is played for automatically, flagged away, and 
     await fast.close();
   }
 });
+
+test('a message for one player: only that player and the sender get it — text, emoji, sticker and voice', async () => {
+  const a = player('Anu');
+  const b = player('Bhim');
+  const c = player('Chaya');
+  await Promise.all([a.ready, b.ready, c.ready]);
+  const { code } = await a.ask('room:create', { kind: 'friends', mode: 'classic' });
+  await b.ask('room:join', { code });
+  await c.ask('room:join', { code });
+  await until(() => a.room && a.room.seats.filter(Boolean).length === 3, 'three in the room');
+  const seatOf = (p) => a.room.seats.findIndex((s) => s && s.id === p.id);
+  const wait = () => new Promise((r) => setTimeout(r, 400)); // longer than the gap the server asks for between messages
+  const got = (p, kind) => p.chat.filter((m) => m.kind === kind && m.scope === 'direct');
+
+  // text
+  assert.ok((await a.ask('chat:send', { kind: 'text', text: 'psst, only you', scope: 'direct', to: seatOf(b) })).ok);
+  await until(() => got(b, 'text').length === 1 && got(a, 'text').length === 1, 'the private message');
+  const m = got(b, 'text')[0];
+  assert.equal(m.text, 'psst, only you');
+  assert.equal(m.name, 'Anu');
+  assert.equal(m.to, seatOf(b));
+  assert.equal(m.toName, 'Bhim');
+  // emoji, sticker, voice
+  await wait();
+  assert.ok((await a.ask('chat:send', { kind: 'react', text: '😎', scope: 'direct', to: seatOf(b) })).ok);
+  await wait();
+  assert.ok((await a.ask('chat:send', { kind: 'sticker', sticker: 'lol', scope: 'direct', to: seatOf(b) })).ok);
+  await new Promise((r) => setTimeout(r, 1300));
+  assert.ok((await a.ask('chat:send', { kind: 'voice', audio: Buffer.alloc(400, 7), mime: 'audio/webm', dur: 2, scope: 'direct', to: seatOf(b) })).ok);
+  await until(() => got(b, 'voice').length === 1, 'the private voice message');
+  assert.equal(got(b, 'react').length, 1);
+  assert.equal(got(b, 'sticker').length, 1);
+  assert.equal((await fetch(base + got(b, 'voice')[0].url)).status, 200, 'the clip can be played');
+
+  // the third player saw none of it — not live, and not in the history after coming back
+  await wait();
+  assert.ok((await a.ask('chat:send', { kind: 'text', text: 'hello all', scope: 'all' })).ok);
+  await until(() => c.chat.some((x) => x.text === 'hello all'), 'the public message');
+  assert.equal(c.chat.filter((x) => x.scope === 'direct').length, 0);
+  assert.equal(c.chat.some((x) => x.text === 'psst, only you'), false);
+  await c.ask('room:join', { code }); // asks for the history again
+  await until(() => c.history, 'history');
+  assert.equal(c.history.some((x) => x.scope === 'direct'), false);
+  assert.ok(c.history.some((x) => x.text === 'hello all'));
+  // the receiver gets it back in the history
+  b.history = null;
+  await b.ask('room:join', { code });
+  await until(() => b.history, 'history');
+  assert.ok(b.history.some((x) => x.text === 'psst, only you' && x.scope === 'direct'));
+
+  // not to yourself, an empty seat or a computer player
+  await a.ask('room:bot', { seat: 3, on: true });
+  await wait();
+  for (const to of [seatOf(a), 3, 7, 'x', undefined]) {
+    assert.equal((await a.ask('chat:send', { kind: 'text', text: 'nope', scope: 'direct', to })).error, 'Pick a player to send it to', `to ${to}`);
+  }
+});

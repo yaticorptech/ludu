@@ -124,15 +124,13 @@
   <div id="sheet" class="sheet" hidden>
     <div class="sheet-head">
       <b>Chat</b>
-      <div class="seg small" id="scope" hidden>
-        <button data-scope="all" class="on">Everyone</button>
-        <button data-scope="team">My team</button>
-      </div>
       <label class="auto"><input type="checkbox" id="autoplay"> Auto-play voice</label>
       <button class="icon" id="sheet-close" aria-label="Close chat">✕</button>
     </div>
     <div class="msgs" id="msgs"></div>
     <p class="msgs-empty" id="msgs-empty">No messages yet. Say hi 👋 or tap 🎤 to send a voice message.</p>
+    <div class="to-row" id="to-row" hidden></div>
+    <div class="to-emoji" id="to-emoji" hidden></div>
     <div class="phrases" id="phrases"></div>
     <div class="picker" id="picker" hidden>
       <div class="seg small" id="picker-tabs">

@@ -2,7 +2,7 @@
 import { $, S, h, toast, ask, mySeat, avatar } from './state.js';
 import { modal, closeModal, modalOpen, copyText } from './ui.js';
 import { sfx } from './sound.js';
-import { throwAt } from './chat.js';
+import { throwAt, openTo } from './chat.js';
 
 let friends = [];
 
@@ -146,6 +146,20 @@ export async function openCard(seatNo) {
   const actions = h('div', { class: 'card-acts' });
   const body = h('div', { class: 'opts' }, h('div', { class: 'acct-head' }, avatar(s.avatar, `big c${seatNo}`), h('div', null, h('strong', { text: s.name + (isMe ? ' (you)' : '') }), info)), actions);
 
+  if (!isMe && me >= 0 && !s.bot && s.id) {
+    body.append(
+      h('button', {
+        class: 'btn primary',
+        id: 'card-message',
+        text: `💬 Message ${s.name} only`,
+        onclick: () => {
+          closeModal('card');
+          openTo(seatNo);
+        },
+      }),
+      h('p', { class: 'hint', text: 'Messages, emoji, stickers and voice that only this player sees.' })
+    );
+  }
   if (!isMe && me >= 0 && S.catalog) {
     body.append(
       h('small', { class: 'label', text: `THROW AT ${s.name.toUpperCase()}` }),
