@@ -14,7 +14,7 @@ import * as installer from './install.js';
 import { sfx, buzz, isMuted, setMuted, unlockAudio } from './sound.js';
 
 const medal = (place) => ['🥇', '🥈', '🥉'][place] || `${place + 1}th`; // place 0 = the winner
-const TURN_GLOW = ['#e5484d', '#2fb170', '#f2b01e', '#3d7df6', '#ec5fa9', '#17b6c9', '#ff7d33', '#8e5bd9']; // light behind the board, by player colour
+const TURN_GLOW = ['#dc2228', '#12964a', '#f6b500', '#1c6fe8', '#ec5fa9', '#17b6c9', '#ff7d33', '#8e5bd9']; // light behind the board, by player colour
 
 /* ------------------------------------------------------------- profile */
 

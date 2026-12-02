@@ -1,9 +1,9 @@
 /* ═════════════ the game table: seats, 3D dice, board, tokens, effects ═════════════ */
 
-.c0 { --tl: #ff8a8e; --td: #a3252d; }
-.c1 { --tl: #63dba0; --td: #1b7a4b; }
-.c2 { --tl: #ffd966; --td: #b87a06; }
-.c3 { --tl: #7fb0ff; --td: #2253bd; }
+.c0 { --tl: #ff6b70; --td: #8f1218; }
+.c1 { --tl: #45c983; --td: #0a6330; }
+.c2 { --tl: #ffd84d; --td: #b07f00; }
+.c3 { --tl: #5fa0ff; --td: #0f469e; }
 .c4 { --tl: #ff9ccb; --td: #ab2c70; }
 .c5 { --tl: #72e2ef; --td: #0b7d8d; }
 .c6 { --tl: #ffad78; --td: #bf4c0d; }
@@ -178,8 +178,8 @@ body.in-game { --col: min(100%, 720px); overflow-x: hidden; }
 .glows { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; }
 .yglow {
   position: absolute; width: 40%; height: 40%; opacity: 0; transition: opacity 0.35s;
-  background: radial-gradient(circle, transparent 52%, rgba(255, 255, 255, 0.5) 100%);
-  box-shadow: inset 0 0 calc(var(--cell) * 0.9) calc(var(--cell) * 0.12) rgba(255, 255, 255, 0.85);
+  /* a bright rim for the player on turn — it does not wash the yard's colour out */
+  box-shadow: inset 0 0 0 calc(var(--cell) * 0.13) rgba(255, 255, 255, 0.95), inset 0 0 calc(var(--cell) * 0.45) rgba(255, 255, 255, 0.3);
 }
 .yglow.round { border-radius: 50%; }
 .yglow.on { animation: yard-glow 1.1s ease-in-out infinite alternate; }

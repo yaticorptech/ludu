@@ -5,7 +5,7 @@ import { sfx, buzz } from './sound.js';
 import { boardGeometry } from './geometry.js';
 
 const NS = 'http://www.w3.org/2000/svg';
-const HEX = ['#e5484d', '#2fb170', '#f2b01e', '#3d7df6', '#ec5fa9', '#17b6c9', '#ff7d33', '#8e5bd9'];
+const HEX = ['#dc2228', '#12964a', '#f6b500', '#1c6fe8', '#ec5fa9', '#17b6c9', '#ff7d33', '#8e5bd9'];
 const MAX_SEATS = HEX.length;
 const STEP_MS = 160;
 
@@ -68,12 +68,12 @@ function draw() {
     return `url(#lk-${id})`;
   };
   const diagonal = { x1: 0, y1: 0, x2: 1, y2: 1 };
-  const yard = HEX.map((c, i) => gradient('linearGradient', `yard${i}`, [[0, lighten(c, 0.24)], [0.5, c], [1, darken(c, 0.22)]], diagonal));
-  const tint = HEX.map((c, i) => gradient('linearGradient', `tint${i}`, [[0, lighten(c, 0.2)], [1, darken(c, 0.1)]], diagonal));
-  const spot = HEX.map((c, i) => gradient('radialGradient', `spot${i}`, [[0, mix(T.inner, c, 0.22)], [0.75, mix(T.inner, c, 0.38)], [1, mix(T.inner, c, 0.6)]], { cx: 0.5, cy: 0.42, r: 0.6 }));
+  const yard = HEX.map((c, i) => gradient('linearGradient', `yard${i}`, [[0, lighten(c, 0.04)], [0.5, c], [1, darken(c, 0.14)]], diagonal));
+  const tint = HEX.map((c, i) => gradient('linearGradient', `tint${i}`, [[0, lighten(c, 0.03)], [1, darken(c, 0.1)]], diagonal));
+  const spot = HEX.map((c, i) => gradient('radialGradient', `spot${i}`, [[0, mix(T.inner, c, 0.78)], [0.75, mix(T.inner, c, 0.9)], [1, c]], { cx: 0.5, cy: 0.42, r: 0.6 }));
   const tile = gradient('linearGradient', 'tile', [[0, lighten(T.cell, 0.3)], [1, darken(T.cell, 0.03)]], diagonal);
   const gold = gradient('radialGradient', 'gold', [[0, '#fff3b0'], [0.55, '#ffcb3d'], [1, '#d18f0c']], { cx: 0.38, cy: 0.32, r: 0.75 });
-  const gloss = gradient('linearGradient', 'gloss', [[0, '#ffffff', 0.16], [0.45, '#ffffff', 0], [0.55, '#000000', 0], [1, '#000000', 0.14]], diagonal);
+  const gloss = gradient('linearGradient', 'gloss', [[0, '#ffffff', 0.05], [0.45, '#ffffff', 0], [0.55, '#000000', 0], [1, '#000000', 0.1]], diagonal);
 
   if (!big) {
     // the "grout" between the tiles
@@ -92,7 +92,7 @@ function draw() {
     const k = y.round ? y.spots[1][0] - y.spots[0][0] : 2; // distance between two spots
     if (!y.round) {
       node('rect', { x: cx - 3, y: cy - 3, width: 6, height: 6, fill: yard[c] });
-      node('rect', { x: cx - 2.62, y: cy - 2.62, width: 5.24, height: 5.24, rx: 1.05, fill: 'none', stroke: '#ffffff', 'stroke-opacity': 0.3, 'stroke-width': 0.07 });
+      node('rect', { x: cx - 2.62, y: cy - 2.62, width: 5.24, height: 5.24, rx: 1.05, fill: 'none', stroke: '#ffffff', 'stroke-opacity': 0.18, 'stroke-width': 0.07 });
       node('rect', { x: cx - 2.2, y: cy - 2.08, width: 4.4, height: 4.4, rx: 0.9, fill: '#000000', 'fill-opacity': 0.22 });
       node('rect', { x: cx - 2.2, y: cy - 2.2, width: 4.4, height: 4.4, rx: 0.9, fill: T.inner });
     } else {
