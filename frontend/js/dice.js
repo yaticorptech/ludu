@@ -4,7 +4,7 @@ import { h } from './state.js';
 // [rotateX, rotateY] that turns the cube so face n looks at the player.
 // Faces: 1 front, 6 back, 3 right, 4 left, 5 top, 2 bottom (opposite faces add up to 7).
 const FACE = { 1: [0, 0], 2: [90, 0], 3: [0, -90], 4: [0, 90], 5: [-90, 0], 6: [0, 180] };
-const THROW_MS = 1100;
+const ROLL_MS = 700;
 
 const calm = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -38,53 +38,40 @@ function spinTo(el, value, ms, spins) {
   r.y = fy + 360 * (Math.ceil((r.y - fy) / 360) + spins + 1);
   el._rot = r;
   el.dataset.v = value;
-  // steady tumbling through the air, slowing only as it settles after the bounce
+  // steady tumbling, slowing only as it settles
   cube.style.transition = `transform ${ms}ms cubic-bezier(0.25, 0.35, 0.3, 1)`;
   cube.style.transform = `rotateX(${r.x}deg) rotateY(${r.y}deg)`;
 }
 
 /**
- * Throw the dice from the player's seat onto the middle of the board: it grows, tumbles,
- * bounces, shows the number, then goes back to its place. `onLand` fires at the first bounce.
+ * Roll the dice where it sits, beside the player on turn: it pops up, tumbles on the spot and
+ * settles on the number. `onLand` fires when it comes to rest.
  */
-export async function throwDie(el, value, boardEl, { fast = false, onLand } = {}) {
+export async function rollDie(el, value, { fast = false, onLand } = {}) {
   if (fast || calm() || !el.animate) {
     setFace(el, value);
     if (onLand) onLand();
     return;
   }
-  const seat = el.closest('.seat');
-  const d = el.getBoundingClientRect();
-  const b = boardEl.getBoundingClientRect();
-  const dx = b.left + b.width / 2 - (d.left + d.width / 2);
-  const dy = b.top + b.height / 2 - (d.top + d.height / 2);
-  const k = Math.max(1.4, Math.min(2.6, (b.width * 0.2) / d.width));
-  const at = (x, y, s) => `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${s.toFixed(3)})`;
-
-  if (seat) seat.classList.add('throwing');
-  el.classList.add('airborne');
-  spinTo(el, value, THROW_MS * 0.7, 3);
-  const flight = el.animate(
+  el.classList.add('rolling');
+  spinTo(el, value, ROLL_MS * 0.84, 2);
+  const shake = el.animate(
     [
-      { transform: at(0, 0, 1), offset: 0, easing: 'cubic-bezier(0.3, 0.6, 0.4, 1)' },
-      { transform: at(dx * 0.55, dy * 0.55 - 50, k * 0.95), offset: 0.2, easing: 'ease-in' },
-      { transform: at(dx, dy, k), offset: 0.4, easing: 'ease-out' }, // lands
-      { transform: at(dx, dy - 18, k * 1.04), offset: 0.49, easing: 'ease-in' }, // bounces
-      { transform: at(dx, dy, k), offset: 0.58, easing: 'ease-out' },
-      { transform: at(dx, dy - 6, k), offset: 0.63, easing: 'ease-in' },
-      { transform: at(dx, dy, k), offset: 0.68 },
-      { transform: at(dx, dy, k), offset: 0.84, easing: 'ease-in-out' }, // rests so the number can be read
-      { transform: at(0, 0, 1), offset: 1 },
+      { transform: 'translateY(0) scale(1) rotate(0deg)', easing: 'ease-out' },
+      { transform: 'translateY(-24%) scale(1.24) rotate(-9deg)', offset: 0.22, easing: 'ease-in-out' },
+      { transform: 'translateY(-6%) scale(1.18) rotate(8deg)', offset: 0.45, easing: 'ease-in-out' },
+      { transform: 'translateY(-15%) scale(1.14) rotate(-5deg)', offset: 0.66, easing: 'ease-in' },
+      { transform: 'translateY(0) scale(1.1, 0.92) rotate(0deg)', offset: 0.86, easing: 'ease-out' }, // comes to rest
+      { transform: 'translateY(0) scale(1) rotate(0deg)' },
     ],
-    { duration: THROW_MS }
+    { duration: ROLL_MS }
   );
-  const landing = setTimeout(() => onLand && onLand(), THROW_MS * 0.4);
+  const landing = setTimeout(() => onLand && onLand(), ROLL_MS * 0.86);
   try {
-    await flight.finished;
+    await shake.finished;
   } catch {
     clearTimeout(landing);
   }
-  el.classList.remove('airborne');
-  if (seat) seat.classList.remove('throwing');
+  el.classList.remove('rolling');
   setFace(el, value);
 }

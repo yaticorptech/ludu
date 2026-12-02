@@ -76,7 +76,7 @@ This stops other websites from using your server; it is not a password.
 | **Accounts** | Every phone gets an account automatically. Log in with a phone number (or Google) to keep it and get it back on another phone. |
 | **Stats and ranking** | Wins, games and captures are saved. Ranking among your friends, and a top-50 of everyone. Only games with at least two real people are ranked. |
 | **Friends** | Add by 6-letter friend code or by tapping a player in a game. See who is online and invite them with one tap. |
-| **Look and sound** | Glossy board with raised tiles, jewel-style tokens that hop square by square, a real 3D dice that is thrown onto the board, sparks and a board shake on a capture, a star burst on reaching home, a glow on the yard of the player on turn, and markers showing where each movable token would land. All sound effects are original and generated in the browser. |
+| **Look and sound** | Glossy board with raised tiles, jewel-style tokens that hop square by square, a 3D dice that rolls on the spot beside the player on turn, sparks and a board shake on a capture, a star burst on reaching home, a glow on the yard of the player on turn, and markers showing where each movable token would land. All sound effects are original and generated in the browser. |
 | **Coins** | Play-money. 500 to start, a daily bonus that grows over 7 days, and coins for every game (more for winning and capturing). |
 | **Shop** | Spend coins on board themes (only you see yours) and dice (everyone sees your dice). |
 

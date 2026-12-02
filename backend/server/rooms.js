@@ -557,7 +557,7 @@ class RoomManager {
   animMs(events, home) {
     let ms = 0;
     for (const e of events) {
-      if (e.type === 'roll') ms += 1150; // the dice is thrown onto the board and read
+      if (e.type === 'roll') ms += 800; // the dice rolls beside the player and is read
       else if (e.type === 'move') {
         ms += e.from === E.YARD ? 300 : (e.to - e.from) * 160 + 120;
         if (e.captures.length) ms += 520;

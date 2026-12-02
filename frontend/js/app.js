@@ -331,7 +331,7 @@ function note(color, text) {
   el._t = setTimeout(() => el.classList.remove('on'), 1800);
 }
 
-/** The dice leaps from the player's seat onto the board, tumbles, and shows the number. */
+/** The dice rolls where it sits, beside the player on turn, and shows the number. */
 async function showRoll(color, value, fast) {
   const P = panels[color];
   if (!P) return;
@@ -342,7 +342,7 @@ async function showRoll(color, value, fast) {
     sfx.roll();
     if (controls(color)) buzz(18);
   }
-  await dice.throwDie(P.dice, value, $('#board'), {
+  await dice.rollDie(P.dice, value, {
     fast,
     onLand: () => {
       if (fast || value !== 6) return;
