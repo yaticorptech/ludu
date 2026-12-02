@@ -249,8 +249,8 @@ const middle = (el) => {
   return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
 };
 
-/** Something flies from one player's seat to another's and goes splat. */
-function fly(fromEl, toEl, emoji) {
+/** Something flies from one player's seat to another's and goes splat — or, for a sticker, opens up beside them. */
+function fly(fromEl, toEl, emoji, sticker) {
   const a = middle(fromEl) || { x: innerWidth / 2, y: innerHeight - 110 };
   const b = middle(toEl) || { x: innerWidth / 2, y: 140 };
   const el = h('div', { class: 'thrown', text: emoji });
@@ -263,16 +263,21 @@ function fly(fromEl, toEl, emoji) {
   sfx.whoosh();
   const land = () => {
     el.remove();
+    if (toEl) {
+      toEl.classList.add('hit');
+      setTimeout(() => toEl.classList.remove('hit'), 520);
+    }
+    if (sticker) {
+      popSticker(toEl, sticker);
+      sfx.pop();
+      return;
+    }
     const mark = h('div', { class: 'splat', text: emoji });
     mark.style.left = `${b.x}px`;
     mark.style.top = `${b.y}px`;
     $('#fx').append(mark);
     mark.addEventListener('animationend', () => mark.remove());
     sfx.splat();
-    if (toEl) {
-      toEl.classList.add('hit');
-      setTimeout(() => toEl.classList.remove('hit'), 520);
-    }
   };
   if (!el.animate) return land();
   const flight = el.animate(
@@ -290,6 +295,12 @@ function fly(fromEl, toEl, emoji) {
 /** Throw something at the player sitting in `seat`. */
 export async function throwAt(seat, emoji) {
   const res = await ask('chat:send', { kind: 'throw', to: seat, text: emoji });
+  if (res.error) toast(res.error);
+}
+
+/** Send a sticker at one particular player: it flies to their seat and opens up beside them. */
+export async function stickerAt(seat, id) {
+  const res = await ask('chat:send', { kind: 'throw', to: seat, sticker: id });
   if (res.error) toast(res.error);
 }
 
@@ -347,7 +358,8 @@ export function receive(m, fromHistory = false) {
     return;
   }
   if (m.kind === 'throw') {
-    fly(hooks.anchor(m.seat), hooks.anchor(m.to), m.text);
+    const st = m.sticker && S.catalog ? S.catalog.stickers.find((s) => s.id === m.sticker) : null;
+    fly(hooks.anchor(m.seat), hooks.anchor(m.to), st ? st.emoji : m.text, st ? m.sticker : null);
     return;
   }
   const list = $('#msgs');

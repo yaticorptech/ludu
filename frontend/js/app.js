@@ -459,7 +459,7 @@ function renderGame() {
     P.el.classList.toggle('active', active);
     P.el.classList.toggle('mine', mine && r.kind !== 'local');
     P.el.classList.toggle('off', !s.bot && !s.connected);
-    P.el.classList.toggle('tappable', r.kind === 'friends');
+    P.el.classList.toggle('tappable', r.kind !== 'local'); // tap a player to send them an emoji or sticker
     setAvatar(P.av, s.avatar);
     P.nm.textContent = s.name;
     P.st.textContent = statusText(c);

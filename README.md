@@ -25,7 +25,7 @@ npm install
 npm run demo       # http://localhost:8190 — phone login shows its code on screen (for trying out)
 npm run dev        # the same, and restarts when you change the server code
 npm start          # the game server only, the way Railway runs it (no website, phone login off unless SMS is set up)
-npm test           # 70 tests: rules, full simulated games, rooms, chat, accounts, avatars, friends, live talk, cross-site rules
+npm test           # 71 tests: rules, full simulated games, rooms, chat, accounts, avatars, friends, live talk, cross-site rules
 ```
 
 Needs Node 22.13 or newer (it uses Node's built-in SQLite — no database to install).
@@ -70,7 +70,7 @@ This stops other websites from using your server; it is not a password.
 | **Vs Computer / Pass & Play** | Practice alone, or 2–4 people on one phone. |
 | **Text chat, emoji, stickers** | Free. Stickers are big animated emoji with a caption; they pop up next to the sender on the board. Two packs: 12 general stickers and 43 **Tulu** stickers (their own “ತುಳು Tulu” tab), written in English letters. Spellings and meanings are in `TULU_STICKERS` in `backend/server/catalog.js`. |
 | **Message one player** | In the chat, the “To” row sends to everyone, to your team, or to one particular player: text, emoji, stickers and voice that only that player sees (marked 🔒). Tapping a player also offers “Message … only”. |
-| **Throw at a player** | Tap a player → pick a tomato, egg, slipper, rose… and it flies across the table at them. |
+| **Send to a player** | Tap a player — a friend or a computer player — and pick an emoji, a sticker, or something to throw (tomato, egg, slipper, rose…): it flies across the table to them for everyone to see. Works against the computer too. |
 | **Voice messages** | Tap 🎤, speak (up to 30 s), Send. Auto-plays for the others, stays in the chat to replay. |
 | **Live voice talk** | Tap 📞 to open your microphone to everyone on the call; 🎙️ mutes. A green ring shows who is speaking. |
 | **Avatars** | 24 profile pictures to choose from on the home screen. Computer players are robots; pass & play seats show a token in their colour. |

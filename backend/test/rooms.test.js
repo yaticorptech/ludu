@@ -350,3 +350,47 @@ test('a message for one player: only that player and the sender get it — text,
     assert.equal((await a.ask('chat:send', { kind: 'text', text: 'nope', scope: 'direct', to })).error, 'Pick a player to send it to', `to ${to}`);
   }
 });
+
+test('emoji and stickers sent at one particular player — a friend or a computer — fly there for all to see', async () => {
+  const a = player('Tara');
+  const b = player('Uma');
+  await Promise.all([a.ready, b.ready]);
+  const { code } = await a.ask('room:create', { kind: 'friends', mode: 'classic' });
+  await b.ask('room:join', { code });
+  await a.ask('room:bot', { seat: 1, on: true });
+  await until(() => a.room && a.room.seats.filter(Boolean).length === 3, 'three at the table');
+  const mine = a.room.seats.findIndex((s) => s && s.id === a.id);
+  const wait = () => new Promise((r) => setTimeout(r, 750));
+  const flown = (p) => p.chat.filter((m) => m.kind === 'throw');
+
+  assert.ok((await a.ask('chat:send', { kind: 'throw', to: 1, text: '😂' })).ok, 'an emoji at the computer player');
+  await until(() => flown(b).length === 1 && flown(a).length === 1, 'both see it fly');
+  assert.deepEqual({ seat: flown(b)[0].seat, to: flown(b)[0].to, text: flown(b)[0].text, scope: flown(b)[0].scope }, { seat: mine, to: 1, text: '😂', scope: 'all' });
+  await wait();
+  assert.ok((await a.ask('chat:send', { kind: 'throw', to: 1, sticker: 'lol' })).ok, 'a sticker at the computer player');
+  await until(() => flown(b).length === 2, 'the sticker');
+  assert.equal(flown(b)[1].sticker, 'lol');
+  assert.equal(flown(b)[1].text, undefined);
+  await wait();
+  const other = a.room.seats.findIndex((s) => s && s.id === b.id);
+  assert.ok((await a.ask('chat:send', { kind: 'throw', to: other, sticker: 'tulu-gammath' })).ok, 'and at a friend');
+  await wait();
+  assert.equal((await a.ask('chat:send', { kind: 'throw', to: 1, sticker: 'no-such' })).error, 'Unknown sticker');
+  assert.equal((await a.ask('chat:send', { kind: 'throw', to: 1, text: 'hello' })).error, 'You cannot throw that');
+  assert.equal((await a.ask('chat:send', { kind: 'throw', to: mine, text: '😂' })).error, 'Pick another player');
+  assert.equal((await a.ask('chat:send', { kind: 'throw', to: 3, text: '😂' })).error, 'Pick another player', 'an empty seat');
+  await a.ask('room:leave');
+
+  // against the computer: emoji and stickers at a player work, the chat itself stays for games with friends
+  const c = player('Vani');
+  await c.ready;
+  await c.ask('room:create', { kind: 'bots', players: 2 });
+  await until(() => c.room && c.room.status === 'playing', 'a game against the computer');
+  const bot = c.room.seats.findIndex((s) => s && s.bot);
+  assert.ok((await c.ask('chat:send', { kind: 'throw', to: bot, text: '😎' })).ok);
+  await until(() => flown(c).length === 1, 'it flies');
+  await wait();
+  assert.ok((await c.ask('chat:send', { kind: 'throw', to: bot, sticker: 'six' })).ok);
+  assert.equal((await c.ask('chat:send', { kind: 'text', text: 'hi' })).error, 'Chat works in games with friends');
+  assert.equal((await c.ask('chat:send', { kind: 'sticker', sticker: 'lol' })).error, 'Chat works in games with friends');
+});

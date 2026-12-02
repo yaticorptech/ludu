@@ -2,7 +2,7 @@
 import { $, S, h, toast, ask, mySeat, avatar } from './state.js';
 import { modal, closeModal, modalOpen, copyText } from './ui.js';
 import { sfx } from './sound.js';
-import { throwAt, openTo } from './chat.js';
+import { throwAt, stickerAt, stickerEl, openTo } from './chat.js';
 
 let friends = [];
 
@@ -135,11 +135,11 @@ export function onInvite(inv, join) {
   );
 }
 
-/** Tap a player at the table: their record, add as friend, and things to throw at them. */
+/** Tap a player at the table: their record, add as friend, and emoji, stickers and things to send at them. */
 export async function openCard(seatNo) {
   const r = S.room;
   const s = r && r.seats[seatNo];
-  if (!s || r.kind !== 'friends') return;
+  if (!s || r.kind === 'local') return;
   const me = mySeat();
   const isMe = seatNo === me;
   const info = h('div', { class: 'code-row', text: s.bot ? 'Computer player' : '…' });
@@ -161,7 +161,37 @@ export async function openCard(seatNo) {
     );
   }
   if (!isMe && me >= 0 && S.catalog) {
+    const send = (fn, what) => () => {
+      closeModal('card');
+      fn(seatNo, what);
+    };
+    const stickers = (pack) =>
+      S.catalog.stickers.filter((st) => (st.pack === 'tulu') === (pack === 'tulu')).map((st) => h('button', { type: 'button', 'aria-label': `Send sticker: ${st.text}`, onclick: send(stickerAt, st.id) }, stickerEl(st.id)));
+    const grids = { fun: h('div', { class: 'sticker-grid', id: 'card-stickers' }, stickers('fun')), tulu: h('div', { class: 'sticker-grid wide', hidden: true }, stickers('tulu')) };
+    const tabs = h(
+      'div',
+      { class: 'seg small' },
+      [
+        ['fun', 'Stickers'],
+        ['tulu', 'ತುಳು Tulu'],
+      ].map(([key, label], i) =>
+        h('button', {
+          type: 'button',
+          class: i ? '' : 'on',
+          text: label,
+          onclick: (e) => {
+            for (const b of tabs.children) b.classList.toggle('on', b === e.target);
+            for (const [k, g] of Object.entries(grids)) g.hidden = k !== key;
+          },
+        })
+      )
+    );
     body.append(
+      h('small', { class: 'label', text: `SEND TO ${s.name.toUpperCase()}` }),
+      h('div', { class: 'throw-row', id: 'card-emoji' }, (S.catalog.aims || []).map((e) => h('button', { text: e, 'aria-label': `Send ${e}`, onclick: send(throwAt, e) }))),
+      tabs,
+      grids.fun,
+      grids.tulu,
       h('small', { class: 'label', text: `THROW AT ${s.name.toUpperCase()}` }),
       h(
         'div',

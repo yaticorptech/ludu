@@ -113,6 +113,8 @@ STICKERS.push(...TULU_STICKERS);
 // things you can throw at one particular player
 // (only emoji that older Android phones can also draw)
 const THROWS = ['🍅', '🥚', '🥿', '💧', '🌹', '❤️', '💋', '🎂'];
+// emoji you can send to one particular player: it flies from your seat to theirs, for all to see
+const AIMS = ['😂', '😍', '😎', '😭', '😡', '👏', '🔥', '🙏', '👍', '💔', '🎉', '😜', '🤣', '😱', '🥳', '😈'];
 
 function item(key) {
   const [type, id] = String(key == null ? '' : key).split(':');
@@ -121,6 +123,6 @@ function item(key) {
   return found ? { ...found, type, key: `${type}:${id}` } : null;
 }
 
-const publicCatalog = { boards: BOARDS, dice: DICE, stickers: STICKERS, throws: THROWS, rewards: REWARDS, avatars: AVATARS };
+const publicCatalog = { boards: BOARDS, dice: DICE, stickers: STICKERS, throws: THROWS, aims: AIMS, rewards: REWARDS, avatars: AVATARS };
 
-module.exports = { START_COINS, REWARDS, BOARDS, DICE, STICKERS, THROWS, AVATARS, BOT_AVATARS, SEAT_AVATARS, isAvatar, randomAvatar, item, publicCatalog };
+module.exports = { START_COINS, REWARDS, BOARDS, DICE, STICKERS, THROWS, AIMS, AVATARS, BOT_AVATARS, SEAT_AVATARS, isAvatar, randomAvatar, item, publicCatalog };

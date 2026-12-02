@@ -708,7 +708,8 @@ class RoomManager {
     const id = socket.data.id;
     const room = this.roomOf(id);
     if (!room) return { error: 'You are not in a room' };
-    if (room.kind !== 'friends') return { error: 'Chat works in games with friends' };
+    // chat is for games with friends; sending an emoji or sticker at a player also works against the computer
+    if (room.kind !== 'friends' && !(room.kind === 'bots' && m.kind === 'throw')) return { error: 'Chat works in games with friends' };
 
     const now = Date.now();
     const gap = m.kind === 'voice' ? 1200 : m.kind === 'throw' ? 700 : 350;
@@ -768,12 +769,18 @@ class RoomManager {
       if (!C.STICKERS.some((s) => s.id === m.sticker)) return { error: 'Unknown sticker' };
       msg.sticker = m.sticker;
     } else if (m.kind === 'throw') {
-      // something thrown at one particular seat — everyone at the table watches it fly
+      // something sent at one particular seat (a real player or a computer): a throwable, an emoji
+      // or a sticker — everyone at the table watches it fly there
       const to = Number(m.to);
       if (!Number.isInteger(to) || !room.seats[to] || to === seatNo) return { error: 'Pick another player' };
-      if (!C.THROWS.includes(m.text)) return { error: 'You cannot throw that' };
+      if (m.sticker != null) {
+        if (!C.STICKERS.some((s) => s.id === m.sticker)) return { error: 'Unknown sticker' };
+        msg.sticker = m.sticker;
+      } else {
+        if (!C.THROWS.includes(m.text) && !C.AIMS.includes(m.text)) return { error: 'You cannot throw that' };
+        msg.text = m.text;
+      }
       msg.to = to;
-      msg.text = m.text;
       msg.scope = 'all';
       delete msg.team;
     } else {
