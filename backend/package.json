@@ -1,0 +1,23 @@
+{
+  "name": "ludo-katte",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Ludo Katte game server — rooms, rules, chat, voice, accounts, friends, coins and themes. The website is in ../frontend.",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server/index.js",
+    "demo": "OTP_MODE=demo SERVE_FRONTEND=../frontend node --disable-warning=ExperimentalWarning server/index.js",
+    "dev": "OTP_MODE=demo SERVE_FRONTEND=../frontend node --watch --disable-warning=ExperimentalWarning server/index.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "socket.io": "^4.8.1"
+  },
+  "devDependencies": {
+    "socket.io-client": "^4.8.1"
+  }
+}

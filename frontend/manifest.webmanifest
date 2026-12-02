@@ -1,0 +1,11 @@
+{
+  "name": "Ludo Katte",
+  "short_name": "Ludo Katte",
+  "description": "Play Ludo with friends — free text, emoji and voice chat, team 2 v 2.",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0d1024",
+  "theme_color": "#0d1024",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#0d1024">
+  <meta name="description" content="Play Ludo with friends — free chat, stickers, voice messages and live talk, team 2 v 2, vs computer and pass &amp; play.">
+  <title>Ludo Katte — play &amp; chat with friends</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/game.css">
+</head>
+<body>
+  <div id="app">
+    <!-- ───────────── Home ───────────── -->
+    <section id="scr-home" class="screen">
+      <div class="wallet">
+        <button class="coin-pill" id="coins-btn" aria-label="My coins — open the shop"><span class="coin"></span><b id="coins">0</b><i>+</i></button>
+        <button class="daily-btn" id="daily-btn" hidden>🎁 Daily bonus</button>
+      </div>
+      <div class="brand">
+        <div class="logo" aria-hidden="true"><i class="c0"></i><i class="c1"></i><i class="c3"></i><i class="c2"></i><span></span></div>
+        <h1>Ludo <em>Katte</em></h1>
+        <p>Roll, chat and laugh with your gang.</p>
+      </div>
+
+      <div class="card profile">
+        <button id="av-btn" class="av big" aria-label="Change avatar">😀</button>
+        <label class="field">
+          <span>Your name</span>
+          <input id="name" maxlength="16" autocomplete="nickname" placeholder="Enter your name">
+        </label>
+        <div class="pfoot">
+          <span id="pstats">🏆 0 wins · 🎮 0 games</span>
+          <button class="link" id="acct-btn">Save my account</button>
+        </div>
+      </div>
+
+      <div class="tiles">
+        <button class="tile main" data-act="friends"><b>👥</b><span><strong>Play with Friends</strong><em>Create a room · Classic or Team 2 v 2</em></span></button>
+        <button class="tile" data-act="join"><b>🔑</b><span><strong>Join a Room</strong><em>Enter a friend's code</em></span></button>
+        <button class="tile" data-act="bots"><b>🤖</b><span><strong>Vs Computer</strong><em>Practise any time</em></span></button>
+        <button class="tile" data-act="local"><b>📱</b><span><strong>Pass &amp; Play</strong><em>One phone, 2–4 players</em></span></button>
+      </div>
+
+      <div class="minis">
+        <button data-act="friends-list"><b>👫</b><span>Friends</span><i id="fr-badge" hidden>0</i></button>
+        <button data-act="leaderboard"><b>🏆</b><span>Ranking</span></button>
+        <button data-act="shop"><b>🛍️</b><span>Shop</span></button>
+      </div>
+      <div class="home-foot">
+        <button class="link" id="btn-rules">How to play</button>
+        <span id="conn" class="conn">Connecting…</span>
+      </div>
+    </section>
+
+    <!-- ───────────── Lobby ───────────── -->
+    <section id="scr-lobby" class="screen" hidden>
+      <header class="bar">
+        <button class="icon" id="lb-leave" aria-label="Leave room">←</button>
+        <div class="bar-mid"><small>ROOM CODE</small><b id="lb-code">----</b></div>
+        <button class="icon" id="lb-share" aria-label="Share invite">⤴</button>
+      </header>
+      <div class="seg" id="lb-mode">
+        <button data-mode="classic">Classic</button>
+        <button data-mode="team">Team 2 v 2</button>
+      </div>
+      <p class="hint" id="lb-hint"></p>
+      <div class="lseats" id="lb-seats"></div>
+      <div class="invite">
+        <button class="btn wa" id="lb-wa">WhatsApp</button>
+        <button class="btn fr" id="lb-friends">👫 Friends</button>
+        <button class="btn ghost" id="lb-copy">Copy link</button>
+      </div>
+      <div class="lb-foot">
+        <button class="btn primary big" id="lb-start">Start game</button>
+        <p class="hint" id="lb-wait"></p>
+      </div>
+    </section>
+
+    <!-- ───────────── Game ───────────── -->
+    <section id="scr-game" class="screen" hidden>
+      <header class="bar">
+        <button class="icon" id="g-menu" aria-label="Menu">☰</button>
+        <div class="bar-mid"><small id="g-sub">ROOM</small><b id="g-code"></b></div>
+        <button class="icon" id="g-sound" aria-label="Sound">🔊</button>
+      </header>
+      <div class="away" id="g-away" hidden>You are on auto-play. <button>I'm back</button></div>
+      <div class="table">
+        <div class="prow">
+          <div class="seat empty" data-pos="tl"></div>
+          <div class="seat empty" data-pos="tr"></div>
+        </div>
+        <div class="board" id="board">
+          <svg viewBox="0 0 15 15" role="img" aria-label="Ludo board"></svg>
+          <div class="toks"></div>
+        </div>
+        <div class="prow">
+          <div class="seat empty" data-pos="bl"></div>
+          <div class="seat empty" data-pos="br"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ───────────── Chat bar ───────────── -->
+  <div id="dock" hidden>
+    <div class="quick" id="quick"></div>
+    <button class="dbtn" id="dock-mic" aria-label="Record a voice message">🎤</button>
+    <button class="dbtn talk" id="dock-talk" aria-label="Start live voice talk">📞</button>
+    <button class="dbtn" id="dock-mute" aria-label="Mute my microphone" hidden>🎙️</button>
+    <button class="dbtn" id="dock-chat" aria-label="Open chat">💬<i id="unread" hidden>0</i></button>
+  </div>
+
+  <div id="sheet" class="sheet" hidden>
+    <div class="sheet-head">
+      <b>Chat</b>
+      <div class="seg small" id="scope" hidden>
+        <button data-scope="all" class="on">Everyone</button>
+        <button data-scope="team">My team</button>
+      </div>
+      <label class="auto"><input type="checkbox" id="autoplay"> Auto-play voice</label>
+      <button class="icon" id="sheet-close" aria-label="Close chat">✕</button>
+    </div>
+    <div class="msgs" id="msgs"></div>
+    <p class="msgs-empty" id="msgs-empty">No messages yet. Say hi 👋 or tap 🎤 to send a voice message.</p>
+    <div class="phrases" id="phrases"></div>
+    <div class="picker" id="picker" hidden>
+      <div class="seg small" id="picker-tabs">
+        <button type="button" data-tab="stickers" class="on">Stickers</button>
+        <button type="button" data-tab="tulu">ತುಳು Tulu</button>
+        <button type="button" data-tab="emoji">Emoji</button>
+      </div>
+      <div class="sticker-grid" id="sticker-grid"></div>
+      <div class="sticker-grid wide" id="tulu-grid" hidden></div>
+      <div class="emoji-grid" id="emoji-grid" hidden></div>
+    </div>
+    <form class="composer" id="composer">
+      <button type="button" class="cbtn" id="emoji-toggle" aria-label="Stickers and emoji">😊</button>
+      <input id="msg" maxlength="240" placeholder="Type a message" autocomplete="off" enterkeyhint="send">
+      <button type="button" class="cbtn" id="sheet-mic" aria-label="Record a voice message">🎤</button>
+      <button class="cbtn send" id="send" aria-label="Send">➤</button>
+    </form>
+  </div>
+
+  <div id="rec" hidden>
+    <div class="rec-fill" id="rec-fill"></div>
+    <span class="rec-dot"></span>
+    <b id="rec-time">0:00</b>
+    <span class="rec-hint">Recording… speak now</span>
+    <button class="rbtn" id="rec-cancel" aria-label="Cancel recording">✕</button>
+    <button class="rbtn send" id="rec-send">Send ➤</button>
+  </div>
+  <input type="file" id="voice-file" accept="audio/*" capture hidden>
+
+  <div id="talk-audio" hidden></div>
+  <div id="modal-root"></div>
+  <div id="fx"></div>
+  <div id="toast" role="status"></div>
+
+  <script src="/config.js"></script>
+  <script src="/vendor/socket.io.min.js"></script>
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>
