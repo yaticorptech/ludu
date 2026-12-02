@@ -18,6 +18,7 @@ export function createDie(tag = 'button') {
 /** Show a number straight away (0 = no number yet: the dice rests at an angle). */
 export function setFace(el, value) {
   const cube = el.firstChild;
+  el.classList.remove('spinning');
   el.dataset.v = value || 0;
   cube.style.transition = 'none';
   if (!value) {
@@ -29,18 +30,31 @@ export function setFace(el, value) {
   cube.style.transform = `rotateX(${x}deg) rotateY(${y}deg)`;
 }
 
-/** Tumble forwards a few full turns and stop on `value`. */
+/**
+ * Tumble forwards a few full turns and stop on `value`.
+ * Both ends of the animation are written as the same list of turns, so the browser counts every
+ * full turn instead of taking the shortest way round (which would barely move the cube).
+ */
 function spinTo(el, value, ms, spins) {
   const cube = el.firstChild;
-  const r = el._rot || { x: 0, y: 0 };
   const [fx, fy] = FACE[value];
-  r.x = fx + 360 * (Math.ceil((r.x - fx) / 360) + spins);
-  r.y = fy + 360 * (Math.ceil((r.y - fy) / 360) + spins + 1);
-  el._rot = r;
+  el._rot = { x: fx, y: fy };
   el.dataset.v = value;
-  // steady tumbling, slowing only as it settles
-  cube.style.transition = `transform ${ms}ms cubic-bezier(0.25, 0.35, 0.3, 1)`;
-  cube.style.transform = `rotateX(${r.x}deg) rotateY(${r.y}deg)`;
+  cube.style.transition = 'none';
+  cube.style.transform = `rotateX(${fx}deg) rotateY(${fy}deg)`; // where it rests afterwards
+  if (!cube.animate) return;
+  cube.animate(
+    [
+      { transform: 'scale3d(0.8, 0.8, 0.8) rotateX(-24deg) rotateY(-34deg)' }, // the resting pose
+      { transform: `scale3d(1, 1, 1) rotateX(${fx + 360 * spins}deg) rotateY(${fy + 360 * (spins + 1)}deg)` },
+    ],
+    { duration: ms, easing: 'cubic-bezier(0.2, 0.55, 0.3, 1)' } // fast at first, slowing as it settles
+  );
+}
+
+/** The player tapped the dice: it starts spinning at once and keeps going until the number arrives. */
+export function spin(el) {
+  if (!calm()) el.classList.add('spinning');
 }
 
 /**
@@ -53,8 +67,9 @@ export async function rollDie(el, value, { fast = false, onLand } = {}) {
     if (onLand) onLand();
     return;
   }
+  el.classList.remove('spinning');
   el.classList.add('rolling');
-  spinTo(el, value, ROLL_MS * 0.84, 2);
+  spinTo(el, value, ROLL_MS * 0.84, 3);
   const shake = el.animate(
     [
       { transform: 'translateY(0) scale(1) rotate(0deg)', easing: 'ease-out' },

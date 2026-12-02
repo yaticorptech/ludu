@@ -300,9 +300,12 @@ async function tryRoll(color) {
   if (g.turn !== color || g.phase !== 'roll' || !controls(color)) return;
   rollSent = true;
   panels[color].dice.classList.remove('ready'); // it has been picked up: stop inviting another tap
+  dice.spin(panels[color].dice); // and it spins straight away, while the server rolls
+  sfx.roll();
   const res = await ask('game:roll');
   if (res.error) {
     rollSent = false;
+    panels[color].dice.classList.remove('spinning');
     renderGame();
   }
 }
@@ -339,7 +342,7 @@ async function showRoll(color, value, fast) {
   P.dice.classList.add('show');
   P.dice.classList.remove('ready', 'wait', 'six');
   if (!fast) {
-    sfx.roll();
+    if (!P.dice.classList.contains('spinning')) sfx.roll(); // my own tap already started the rattle
     if (controls(color)) buzz(18);
   }
   await dice.rollDie(P.dice, value, {
