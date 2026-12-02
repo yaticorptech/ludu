@@ -121,3 +121,38 @@ test('it can serve the website too, for running everything on one computer', asy
     assert.match(await (await fetch(`${base}/config.js`)).text(), /LUDO_SERVER = ''/, 'same address by default');
   });
 });
+
+test('login by number alone, over the wire: a second phone gets the first phone\'s account', async () => {
+  await withServer({ otpMode: 'number' }, async (base) => {
+    const phone = (token) =>
+      new Promise((resolve) => {
+        const sock = connect(base, { auth: { token, name: 'Asha' }, transports: ['websocket'], reconnection: false });
+        const ask = (ev, p) => new Promise((res) => sock.emit(ev, p, res));
+        sock.on('me', (me) => resolve({ sock, me, ask }));
+      });
+    const first = await phone('first-phone-0123456789abcdef');
+    assert.equal(first.me.auth.phone, 'number');
+    assert.equal((await first.ask('acct:phone', { phone: 'abc' })).error, 'Enter a valid mobile number');
+    assert.deepEqual(await first.ask('acct:phone', { phone: '98765 00011' }), { ok: true, switched: false });
+
+    const second = await phone('second-phone-0123456789abcdef');
+    assert.notEqual(second.me.account.id, first.me.account.id);
+    // not while sitting in a room: the identity behind the seat would change
+    await second.ask('room:create', { kind: 'friends', mode: 'classic' });
+    assert.equal((await second.ask('acct:phone', { phone: '9876500011' })).error, 'Leave the room first');
+    await second.ask('room:leave', {});
+    assert.deepEqual(await second.ask('acct:phone', { phone: '9876500011' }), { ok: true, switched: true });
+    second.sock.close();
+
+    const again = await phone('second-phone-0123456789abcdef'); // the page reloads after logging in
+    assert.equal(again.me.account.id, first.me.account.id);
+    assert.equal(again.me.account.linked.phone, '+91 ••••• 0011');
+
+    // a few tries per connection, then it stops answering with accounts
+    let last;
+    for (let i = 0; i < 8; i++) last = await again.ask('acct:phone', { phone: `90000000${10 + i}` });
+    assert.match(last.error, /Too many tries/);
+    first.sock.close();
+    again.sock.close();
+  });
+});

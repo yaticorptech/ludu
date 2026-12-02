@@ -119,6 +119,16 @@ class Social {
       if (socket.data.otpAsked > OTP_PER_CONNECTION) return { error: 'Too many tries — please wait a while' };
       return acc.requestOtp(p.phone);
     });
+    // 'number' mode: the number alone logs in, no code
+    on('acct:phone', (p) => {
+      const blocked = notInRoom();
+      if (blocked) return blocked;
+      socket.data.otpAsked = (socket.data.otpAsked || 0) + 1;
+      if (socket.data.otpAsked > OTP_PER_CONNECTION) return { error: 'Too many tries — please wait a while' };
+      const res = acc.phoneLogin({ userId: id, tokenHash: socket.data.tokenHash, phone: p.phone });
+      if (res.ok && !res.switched) this.pushAccount(id);
+      return res;
+    });
     on('acct:otp:verify', (p) => {
       const res = notInRoom() || acc.verifyOtp({ userId: id, tokenHash: socket.data.tokenHash, phone: p.phone, code: p.code });
       if (res.ok && !res.switched) this.pushAccount(id);

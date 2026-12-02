@@ -18,7 +18,7 @@ const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const OTP_TTL = 5 * 60 * 1000;
 const OTP_RESEND = 30 * 1000;
 const OTP_TRIES = 5;
-const OTP_HOURLY_CAP = 120; // across all players: a stop on someone using the game to send SMS in bulk
+const OTP_HOURLY_CAP = 120; // phone logins per hour across all players: a stop on sending SMS in bulk, or trying numbers in bulk
 const MAX_FRIENDS = 200;
 
 const SCHEMA = `
@@ -108,8 +108,10 @@ class Accounts {
   /**
    * @param {object} opts
    * @param {string} [opts.file]     SQLite file, or ':memory:' (default) for tests
-   * @param {'demo'|'sms'|'off'} [opts.otpMode]  phone login. Off unless asked for. 'demo' shows the
-   *   code on screen instead of sending an SMS — for trying things out, never for a public site.
+   * @param {'sms'|'number'|'demo'|'off'} [opts.otpMode]  phone login. Off unless asked for.
+   *   'sms' sends a code to the number. 'number' asks for no code: the number alone logs in, so
+   *   it does not prove whose number it is. 'demo' shows the code on screen instead of sending
+   *   an SMS — for trying things out, never for a public site.
    */
   constructor(opts = {}) {
     const file = opts.file || ':memory:';
@@ -124,7 +126,7 @@ class Accounts {
     }
     this.now = opts.now || (() => Date.now());
     this.tz = opts.tz || 'Asia/Kolkata';
-    this.otpMode = ['demo', 'sms', 'off'].includes(opts.otpMode) ? opts.otpMode : 'off';
+    this.otpMode = ['demo', 'sms', 'number', 'off'].includes(opts.otpMode) ? opts.otpMode : 'off';
     this.otpHourlyCap = opts.otpHourlyCap || OTP_HOURLY_CAP;
     this.otpSent = []; // times of recent code requests
     this.sms = opts.sms || null;
@@ -393,16 +395,36 @@ class Accounts {
 
   /* --------------------------------------------------------------- login */
 
+  /** Counts a phone login against the hourly cap; false once the cap is reached. */
+  loginAllowed() {
+    const now = this.now();
+    this.otpSent = this.otpSent.filter((t) => now - t < 3600000);
+    if (this.otpSent.length >= this.otpHourlyCap) return false;
+    this.otpSent.push(now);
+    return true;
+  }
+
+  /**
+   * 'number' mode: the mobile number alone is the login, no code is sent. The first phone to use
+   * a number saves its account to it; any phone that types the number afterwards gets that account.
+   */
+  phoneLogin({ userId, tokenHash, phone: rawPhone }) {
+    if (this.otpMode !== 'number') return { error: this.otpMode === 'off' ? 'Phone login is not switched on yet' : 'Ask for a login code first' };
+    const phone = normalizePhone(rawPhone);
+    if (!phone) return { error: 'Enter a valid mobile number' };
+    if (!this.loginAllowed()) return { error: 'Too many login requests right now — please try again later' };
+    return this.link('phone', phone, userId, tokenHash);
+  }
+
   async requestOtp(rawPhone) {
     if (this.otpMode === 'off') return { error: 'Phone login is not switched on yet' };
+    if (this.otpMode === 'number') return { error: 'No code is needed — log in with your number' };
     const phone = normalizePhone(rawPhone);
     if (!phone) return { error: 'Enter a valid mobile number' };
     const now = this.now();
     const prev = this.get('SELECT sent_at FROM otps WHERE phone = ?', phone);
     if (prev && now - prev.sent_at < OTP_RESEND) return { error: 'Please wait a few seconds before asking again' };
-    this.otpSent = this.otpSent.filter((t) => now - t < 3600000);
-    if (this.otpSent.length >= this.otpHourlyCap) return { error: 'Too many login requests right now — please try again later' };
-    this.otpSent.push(now);
+    if (!this.loginAllowed()) return { error: 'Too many login requests right now — please try again later' };
     const code = String(crypto.randomInt(100000, 1000000));
     this.run('INSERT OR REPLACE INTO otps (phone, code_hash, expires_at, tries, sent_at) VALUES (?, ?, ?, 0, ?)', phone, sha(`${phone}:${code}`), now + OTP_TTL, now);
     if (this.otpMode === 'sms') {
@@ -446,7 +468,7 @@ class Accounts {
   }
 
   /**
-   * Attach a proven phone number / Google account. If it already belongs to a saved account,
+   * Attach a phone number / Google account. If it already belongs to a saved account,
    * this device switches over to that account; otherwise it is added to the current one.
    */
   link(field, value, userId, tokenHash, email) {

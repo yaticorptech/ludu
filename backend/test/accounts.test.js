@@ -275,3 +275,46 @@ test('avatars: accounts saved with an emoji get a picture when the server starts
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('phone login by number alone: no code, and the same number brings the account back on a new phone', async () => {
+  const { acc } = fresh({ otpMode: 'number' });
+  assert.equal(acc.authInfo().phone, 'number');
+  const a = acc.identify(tok(1), { name: 'Saver' });
+  assert.equal(acc.phoneLogin({ userId: a.user.id, tokenHash: a.tokenHash, phone: '12345' }).error, 'Enter a valid mobile number');
+  assert.deepEqual(acc.phoneLogin({ userId: a.user.id, tokenHash: a.tokenHash, phone: '98765 43210' }), { ok: true, switched: false });
+  assert.equal(acc.me(acc.user(a.user.id)).linked.phone, '+91 ••••• 3210');
+  acc.recordResult(a.user.id, { friends: true, won: true });
+  // the same phone logging in again changes nothing
+  assert.deepEqual(acc.phoneLogin({ userId: a.user.id, tokenHash: a.tokenHash, phone: '9876543210' }), { ok: true, switched: false });
+
+  // a brand-new phone types the number (written another way) and lands in the saved account
+  const b = acc.identify(tok(2), { name: 'New phone' });
+  assert.notEqual(b.user.id, a.user.id);
+  assert.deepEqual(acc.phoneLogin({ userId: b.user.id, tokenHash: b.tokenHash, phone: '+91-98765-43210' }), { ok: true, switched: true });
+  const back = acc.identify(tok(2), {});
+  assert.equal(back.user.id, a.user.id);
+  assert.equal(back.user.wins, 1);
+
+  // codes play no part in this mode
+  assert.ok((await acc.requestOtp('9876543210')).error);
+  assert.ok(acc.verifyOtp({ userId: a.user.id, tokenHash: a.tokenHash, phone: '9876543210', code: '000000' }).error);
+});
+
+test('login by number alone only works when the server is set to it, and is capped per hour', () => {
+  for (const otpMode of ['off', 'demo', undefined]) {
+    const { acc } = fresh({ otpMode });
+    const u = acc.identify(tok(1), {});
+    assert.ok(acc.phoneLogin({ userId: u.user.id, tokenHash: u.tokenHash, phone: '9876543210' }).error, `mode ${otpMode}`);
+    assert.equal(acc.me(acc.user(u.user.id)).linked.phone, null, 'nothing was saved');
+  }
+  const sms = fresh({ otpMode: 'sms', sms: async () => {} }).acc;
+  const s = sms.identify(tok(1), {});
+  assert.ok(sms.phoneLogin({ userId: s.user.id, tokenHash: s.tokenHash, phone: '9876543210' }).error, 'a server that sends codes insists on the code');
+
+  const { acc, clock } = fresh({ otpMode: 'number', otpHourlyCap: 3 });
+  const u = acc.identify(tok(1), {});
+  for (let i = 0; i < 3; i++) assert.ok(acc.phoneLogin({ userId: u.user.id, tokenHash: u.tokenHash, phone: `900000000${i}` }).ok);
+  assert.ok(acc.phoneLogin({ userId: u.user.id, tokenHash: u.tokenHash, phone: '9000000009' }).error.includes('Too many'));
+  clock.t += 61 * 60000;
+  assert.ok(acc.phoneLogin({ userId: u.user.id, tokenHash: u.tokenHash, phone: '9000000009' }).ok, 'the cap is per hour');
+});

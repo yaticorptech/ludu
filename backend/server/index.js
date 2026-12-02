@@ -95,8 +95,10 @@ if (require.main === module) {
   const onRailway = !!(env.RAILWAY_PROJECT_ID || env.RAILWAY_SERVICE_ID || env.RAILWAY_ENVIRONMENT);
 
   // Phone login: real SMS when Twilio is configured, otherwise off.
+  // OTP_MODE=number asks for no code at all: typing a mobile number logs in. Simple, but anyone
+  // who knows a player's number can open that player's account.
   // OTP_MODE=demo (what `npm run demo` sets) shows the code on screen instead — for trying it
-  // on your own computer only: on a public site it would let anyone into any saved account.
+  // on your own computer only.
   const twilio = env.TWILIO_ACCOUNT_SID && env.TWILIO_AUTH_TOKEN && env.TWILIO_FROM;
   const otpMode = env.OTP_MODE || (twilio ? 'sms' : 'off');
 
@@ -128,7 +130,12 @@ if (require.main === module) {
   });
   server.listen(PORT, () => {
     console.log(`\n  Ludo Katte ${frontend ? 'is' : 'game server is'} running on port ${PORT}`);
-    console.log(`  Phone login   : ${accounts.otpMode}${accounts.otpMode === 'demo' ? '  ⚠ DEMO: codes are shown on screen — never run this mode on a public site' : accounts.otpMode === 'off' ? ' (use `npm run demo` to try it, or set TWILIO_* for real SMS)' : ''}`);
+    const phoneNote = {
+      demo: '  ⚠ DEMO: codes are shown on screen — never run this mode on a public site',
+      number: '  (no code: the number alone logs in — anyone who knows a number can open its account)',
+      off: ' (set OTP_MODE=number for login by number alone, or TWILIO_* for SMS codes)',
+    };
+    console.log(`  Phone login   : ${accounts.otpMode}${phoneNote[accounts.otpMode] || ''}`);
     console.log(`  Google login  : ${accounts.googleClientId ? 'on' : 'off (set GOOGLE_CLIENT_ID)'}`);
     console.log(`  Database      : ${db}`);
     if (onRailway && !env.LUDO_DB && !env.RAILWAY_VOLUME_MOUNT_PATH) {

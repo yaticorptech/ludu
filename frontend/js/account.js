@@ -99,18 +99,23 @@ function phoneCode(phone, sent) {
 }
 
 function phoneLogin() {
+  const noCode = S.auth.phone === 'number'; // this server logs in with the number alone
   const input = h('input', { class: 'code-in phone', type: 'tel', inputmode: 'tel', maxlength: 16, placeholder: '98765 43210', autocomplete: 'tel-national', 'aria-label': 'Mobile number' });
+  let busy = false;
   const go = async () => {
-    const res = await ask('acct:otp:request', { phone: input.value });
+    if (busy) return;
+    busy = true;
+    const res = await ask(noCode ? 'acct:phone' : 'acct:otp:request', { phone: input.value });
+    busy = false;
     if (res.error) return toast(res.error);
-    phoneCode(input.value, res);
+    if (noCode) loggedIn(res);
+    else phoneCode(input.value, res);
   };
   input.addEventListener('keydown', (e) => e.key === 'Enter' && go());
-  modal(
-    'Log in with your phone',
-    h('div', { class: 'opts' }, h('p', { class: 'hint', text: 'Type your 10-digit mobile number. We send a code to check it is yours.' }), input, h('button', { class: 'btn primary big', text: 'Send code', onclick: go })),
-    { id: 'login' }
-  );
+  const hint = noCode
+    ? 'Type your 10-digit mobile number. Use the same number on any phone to get this account back.'
+    : 'Type your 10-digit mobile number. We send a code to check it is yours.';
+  modal('Log in with your phone', h('div', { class: 'opts' }, h('p', { class: 'hint', text: hint }), input, h('button', { class: 'btn primary big', id: 'login-go', text: noCode ? 'Log in' : 'Send code', onclick: go })), { id: 'login' });
   input.focus();
 }
 
