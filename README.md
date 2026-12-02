@@ -25,7 +25,7 @@ npm install
 npm run demo       # http://localhost:8190 — phone login shows its code on screen (for trying out)
 npm run dev        # the same, and restarts when you change the server code
 npm start          # the game server only, the way Railway runs it (no website, phone login off unless SMS is set up)
-npm test           # 56 tests: rules, full simulated games, rooms, chat, accounts, avatars, friends, live talk, cross-site rules
+npm test           # 59 tests: rules, full simulated games, rooms, chat, accounts, avatars, friends, live talk, cross-site rules
 ```
 
 Needs Node 22.13 or newer (it uses Node's built-in SQLite — no database to install).
@@ -95,6 +95,7 @@ Game server (Railway):
 |---|---|
 | `PORT` | Port to listen on (default 8190). Railway sets it for you. |
 | `FRONTEND_ORIGIN` | Website address(es) allowed to use this server. Not set = any website. |
+| `MONGO_URI` | Address of a MongoDB database (for example MongoDB Atlas). When set, accounts, coins, stats and friends are kept there instead of in the database file. The first start copies the accounts from the file over. Keep it only in Railway's variables — never in the code. |
 | `LUDO_DB` | Where the database file lives. Default: `ludo.db` on the Railway volume if one is attached, otherwise `backend/data/ludo.db`. |
 | `SERVE_FRONTEND` | Folder of the website to serve from the game server too. `npm run dev` and `npm run demo` set it to `../frontend`; leave it unset on Railway. |
 | `TURN_SECONDS` | Turn clock in friends games (default 30) |
@@ -142,6 +143,7 @@ backend/                      → Railway
   server/bot.js       Computer player
   server/rooms.js     Rooms, seats, turn clock, chat, voice clips, live-talk signalling, rewards
   server/accounts.js  SQLite: accounts, login, coins, daily bonus, shop, stats, friends, ranking
+  server/mongo.js     MongoDB as the permanent record (MONGO_URI): loads on start, saves every change
   server/social.js    Socket events for account, shop, friends, invites
   server/catalog.js   Rewards, board and dice themes, stickers, throwables, avatars (edit here to add more)
   server/index.js     Express + Socket.IO wiring, settings, which websites may connect

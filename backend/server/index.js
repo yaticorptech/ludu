@@ -119,49 +119,77 @@ if (require.main === module) {
     frontend = null;
   }
 
-  const { server, accounts, close } = createServer({
-    turnMs: env.TURN_SECONDS ? Number(env.TURN_SECONDS) * 1000 : undefined,
-    db,
+  const accountOpts = {
     otpMode,
     sms: twilio ? twilioSender({ sid: env.TWILIO_ACCOUNT_SID, token: env.TWILIO_AUTH_TOKEN, from: env.TWILIO_FROM }) : null,
     googleClientId: env.GOOGLE_CLIENT_ID || null,
     requireLogin: /^(1|true|yes|on)$/i.test(env.REQUIRE_LOGIN || ''), // nobody plays before logging in
-    ice,
-    origins: env.FRONTEND_ORIGIN,
-    frontend,
-  });
-  server.listen(PORT, () => {
-    console.log(`\n  Ludo Katte ${frontend ? 'is' : 'game server is'} running on port ${PORT}`);
-    const phoneNote = {
-      demo: '  ⚠ DEMO: codes are shown on screen — never run this mode on a public site',
-      number: '  (no code: the number alone logs in — anyone who knows a number can open its account)',
-      off: ' (set OTP_MODE=number for login by number alone, or TWILIO_* for SMS codes)',
-    };
-    console.log(`  Phone login   : ${accounts.otpMode}${phoneNote[accounts.otpMode] || ''}`);
-    console.log(`  Google login  : ${accounts.googleClientId ? 'on' : 'off (set GOOGLE_CLIENT_ID)'}`);
-    console.log(`  Play          : ${accounts.requireLogin ? 'only after logging in (REQUIRE_LOGIN)' : env.REQUIRE_LOGIN ? 'open to everyone — REQUIRE_LOGIN is set but no login is switched on' : 'open to everyone (set REQUIRE_LOGIN=1 to ask for a login first)'}`);
-    console.log(`  Database      : ${db}`);
-    if (onRailway && !env.LUDO_DB && !env.RAILWAY_VOLUME_MOUNT_PATH) {
-      console.log('  ⚠ No volume is attached to this service: accounts, coins and friends will be wiped on every deploy. Add a volume in Railway.');
+  };
+
+  (async () => {
+    // With MONGO_URI the accounts live in MongoDB (see mongo.js); otherwise in the database file.
+    let mongo = null;
+    let dbLine = db;
+    if (env.MONGO_URI) {
+      const { connectMongo, MongoStore } = require('./mongo');
+      const { client, db: mdb } = await connectMongo(env.MONGO_URI);
+      const working = new Accounts(accountOpts); // the copy the game works on, in memory
+      const store = new MongoStore(mdb);
+      const info = await store.load(working, { importFile: db });
+      mongo = { client, store, accounts: working };
+      dbLine = `MongoDB "${mdb.databaseName}" — ${info.accounts} account${info.accounts === 1 ? '' : 's'}${info.imported ? ` (${info.imported} copied over from ${db})` : ''}`;
     }
-    console.log(`  Website       : ${frontend ? `served from ${frontend}` : 'not served from here (hosted separately)'}`);
-    console.log(`  Allowed sites : ${originCheck(env.FRONTEND_ORIGIN) ? env.FRONTEND_ORIGIN : 'any (set FRONTEND_ORIGIN to your website address to allow only that)'}`);
-    if (env.RAILWAY_PUBLIC_DOMAIN) console.log(`  Server address: https://${env.RAILWAY_PUBLIC_DOMAIN}   ← BACKEND_URL for the website`);
-    else if (!onRailway) {
-      console.log(`  This computer : http://localhost:${PORT}`);
-      for (const list of Object.values(os.networkInterfaces())) {
-        for (const n of list || []) {
-          if (n.family === 'IPv4' && !n.internal) console.log(`  Same Wi-Fi    : http://${n.address}:${PORT}`);
+
+    const { server, accounts, close } = createServer({
+      turnMs: env.TURN_SECONDS ? Number(env.TURN_SECONDS) * 1000 : undefined,
+      db,
+      ...accountOpts,
+      accounts: mongo ? mongo.accounts : undefined,
+      ice,
+      origins: env.FRONTEND_ORIGIN,
+      frontend,
+    });
+    server.listen(PORT, () => {
+      console.log(`\n  Ludo Katte ${frontend ? 'is' : 'game server is'} running on port ${PORT}`);
+      const phoneNote = {
+        demo: '  ⚠ DEMO: codes are shown on screen — never run this mode on a public site',
+        number: '  (no code: the number alone logs in — anyone who knows a number can open its account)',
+        off: ' (set OTP_MODE=number for login by number alone, or TWILIO_* for SMS codes)',
+      };
+      console.log(`  Phone login   : ${accounts.otpMode}${phoneNote[accounts.otpMode] || ''}`);
+      console.log(`  Google login  : ${accounts.googleClientId ? 'on' : 'off (set GOOGLE_CLIENT_ID)'}`);
+      console.log(`  Play          : ${accounts.requireLogin ? 'only after logging in (REQUIRE_LOGIN)' : env.REQUIRE_LOGIN ? 'open to everyone — REQUIRE_LOGIN is set but no login is switched on' : 'open to everyone (set REQUIRE_LOGIN=1 to ask for a login first)'}`);
+      console.log(`  Database      : ${dbLine}`);
+      if (!mongo && onRailway && !env.LUDO_DB && !env.RAILWAY_VOLUME_MOUNT_PATH) {
+        console.log('  ⚠ No volume is attached to this service: accounts, coins and friends will be wiped on every deploy. Add a volume in Railway.');
+      }
+      console.log(`  Website       : ${frontend ? `served from ${frontend}` : 'not served from here (hosted separately)'}`);
+      console.log(`  Allowed sites : ${originCheck(env.FRONTEND_ORIGIN) ? env.FRONTEND_ORIGIN : 'any (set FRONTEND_ORIGIN to your website address to allow only that)'}`);
+      if (env.RAILWAY_PUBLIC_DOMAIN) console.log(`  Server address: https://${env.RAILWAY_PUBLIC_DOMAIN}   ← BACKEND_URL for the website`);
+      else if (!onRailway) {
+        console.log(`  This computer : http://localhost:${PORT}`);
+        for (const list of Object.values(os.networkInterfaces())) {
+          for (const n of list || []) {
+            if (n.family === 'IPv4' && !n.internal) console.log(`  Same Wi-Fi    : http://${n.address}:${PORT}`);
+          }
         }
       }
-    }
-    console.log('');
-  });
+      console.log('');
+    });
 
-  // Railway stops the old copy with SIGTERM on every deploy: leave the database closed cleanly.
-  process.once('SIGTERM', () => {
-    setTimeout(() => process.exit(0), 3000).unref();
-    close().then(() => process.exit(0));
+    // Railway stops the old copy with SIGTERM on every deploy: save what is pending, then leave
+    // the database closed cleanly.
+    process.once('SIGTERM', () => {
+      setTimeout(() => process.exit(0), 8000).unref();
+      Promise.resolve(mongo && mongo.store.flush())
+        .catch((err) => console.error('[mongo]', err.message))
+        .then(() => close())
+        .then(() => mongo && mongo.client.close())
+        .then(() => process.exit(0));
+    });
+  })().catch((err) => {
+    console.error(`\n  Could not start: ${env.MONGO_URI ? 'MongoDB — ' : ''}${err.message}\n`);
+    process.exit(1);
   });
 }
 

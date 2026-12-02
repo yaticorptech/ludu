@@ -159,7 +159,9 @@ class Accounts {
     return this.stmt(sql).all(...args);
   }
   run(sql, ...args) {
-    return this.stmt(sql).run(...args);
+    const out = this.stmt(sql).run(...args);
+    if (this.onWrite) this.onWrite(sql); // lets a permanent store (MongoDB) know something changed
+    return out;
   }
 
   /* ------------------------------------------------------------ identity */
