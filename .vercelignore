@@ -1,0 +1,5 @@
+# Vercel builds only the website (frontend/). The game server and its local database never get uploaded.
+backend
+node_modules
+.env
+dist
