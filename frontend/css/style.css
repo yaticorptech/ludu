@@ -457,6 +457,9 @@ body.in-call #dock-mic { display: none; }
 .google-box { display: flex; justify-content: center; min-height: 44px; }
 .demo { margin: 0; padding: 9px 12px; border-radius: 12px; background: #4a3600; color: #ffe2a0; font-size: 14px; font-weight: 600; line-height: 1.35; }
 .code-in.phone { font-size: 26px; letter-spacing: 0.06em; text-indent: 0; text-transform: none; }
+.gate label { display: block; }
+.gate label span { display: block; margin: 0 0 4px 4px; font-size: 12px; font-weight: 700; color: var(--muted); letter-spacing: 0.04em; }
+.gate .link { align-self: center; }
 .code-in.small { flex: 1; min-width: 0; height: 46px; font-size: 20px; letter-spacing: 0.2em; text-indent: 0.2em; }
 .days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
 .day { display: flex; flex-direction: column; align-items: center; padding: 7px 0 6px; border-radius: 12px; background: var(--card); border: 1.5px solid transparent; opacity: 0.75; }

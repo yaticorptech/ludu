@@ -156,3 +156,36 @@ test('login by number alone, over the wire: a second phone gets the first phone\
     again.sock.close();
   });
 });
+
+test('with a login required, nobody sits down at a game before logging in', async () => {
+  const phone = (base, token) =>
+    new Promise((resolve) => {
+      const sock = connect(base, { auth: { token, name: 'Ravi' }, transports: ['websocket'], reconnection: false });
+      const ask = (ev, p) => new Promise((res) => sock.emit(ev, p, res));
+      sock.on('me', (me) => resolve({ sock, me, ask }));
+    });
+  await withServer({ otpMode: 'number', requireLogin: true }, async (base) => {
+    const host = await phone(base, 'host-phone-0123456789abcdef');
+    assert.equal(host.me.auth.required, true);
+    for (const kind of ['friends', 'bots', 'local']) {
+      assert.deepEqual(await host.ask('room:create', { kind, players: 2 }), { error: 'Log in to play', login: true });
+    }
+    assert.ok((await host.ask('acct:phone', { phone: '9876500021' })).ok);
+    const made = await host.ask('room:create', { kind: 'friends', mode: 'classic' });
+    assert.ok(made.ok && made.code);
+
+    const guest = await phone(base, 'guest-phone-0123456789abcdef');
+    assert.deepEqual(await guest.ask('room:join', { code: made.code }), { error: 'Log in to play', login: true });
+    assert.ok((await guest.ask('acct:phone', { phone: '9876500022' })).ok);
+    assert.equal((await guest.ask('room:join', { code: made.code })).ok, true);
+    host.sock.close();
+    guest.sock.close();
+  });
+  // asking for a login that does not exist would lock everyone out: the setting is ignored
+  await withServer({ otpMode: 'off', requireLogin: true }, async (base) => {
+    const p = await phone(base, 'open-phone-0123456789abcdef');
+    assert.equal(p.me.auth.required, false);
+    assert.ok((await p.ask('room:create', { kind: 'bots', players: 2 })).ok);
+    p.sock.close();
+  });
+});

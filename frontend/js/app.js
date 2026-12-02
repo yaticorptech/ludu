@@ -86,6 +86,7 @@ async function createRoom(opts) {
   closeModal();
   const res = await ask('room:create', opts);
   if (res.error) toast(res.error);
+  if (res.login) account.gate();
 }
 
 async function joinRoom(code) {
@@ -93,6 +94,7 @@ async function joinRoom(code) {
   const res = await ask('room:join', { code });
   if (res.error) toast(res.error);
   else closeModal();
+  if (res.login) account.gate();
   return res;
 }
 
@@ -676,13 +678,16 @@ function connect() {
     friends.reload();
     $('#conn').className = 'conn on';
     $('#conn').textContent = 'Online';
-    const code = new URLSearchParams(location.search).get('room');
-    if (code) {
-      history.replaceState(null, '', location.pathname);
-      joinRoom(code);
-    } else {
-      setTimeout(() => account.maybeOfferDaily(), 700);
-    }
+    // a server that asks for a login shows its welcome screen first; an invite link waits for it
+    account.gate(() => {
+      const code = new URLSearchParams(location.search).get('room');
+      if (code) {
+        history.replaceState(null, '', location.pathname);
+        joinRoom(code);
+      } else {
+        setTimeout(() => account.maybeOfferDaily(), 700);
+      }
+    });
   });
   socket.on('acct', gotAccount);
   socket.on('reward', (r) => (reward = r));

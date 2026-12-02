@@ -60,7 +60,7 @@ test('on connect the phone gets its account, the catalog and which logins are av
   assert.equal(a.me.account.coins, 500);
   assert.equal(a.me.account.name, 'Acct');
   assert.equal(a.me.account.daily.available, true);
-  assert.deepEqual(a.me.auth, { phone: 'demo', google: null });
+  assert.deepEqual(a.me.auth, { phone: 'demo', google: null, required: false });
   assert.ok(a.me.catalog.boards.length >= 3 && a.me.catalog.stickers.length >= 8 && a.me.catalog.throws.length >= 5);
 
   const daily = await a.ask('acct:daily');

@@ -112,6 +112,8 @@ class Accounts {
    *   'sms' sends a code to the number. 'number' asks for no code: the number alone logs in, so
    *   it does not prove whose number it is. 'demo' shows the code on screen instead of sending
    *   an SMS — for trying things out, never for a public site.
+   * @param {boolean} [opts.requireLogin]  only players who have logged in may play. Ignored when
+   *   no login is switched on, so that nobody is locked out.
    */
   constructor(opts = {}) {
     const file = opts.file || ':memory:';
@@ -132,6 +134,7 @@ class Accounts {
     this.sms = opts.sms || null;
     if (this.otpMode === 'sms' && !this.sms) this.otpMode = 'off';
     this.googleClientId = opts.googleClientId || null;
+    this.requireLogin = !!opts.requireLogin && (this.otpMode !== 'off' || !!this.googleClientId);
     this.verifyGoogle = opts.verifyGoogle || verifyGoogleToken;
     this.dayFmt = new Intl.DateTimeFormat('en-CA', { timeZone: this.tz, year: 'numeric', month: '2-digit', day: '2-digit' });
   }
@@ -224,7 +227,14 @@ class Accounts {
   }
 
   authInfo() {
-    return { phone: this.otpMode, google: this.googleClientId };
+    return { phone: this.otpMode, google: this.googleClientId, required: this.requireLogin };
+  }
+
+  /** May this player sit down at a game? (Everyone, unless this server wants a login first.) */
+  mayPlay(id) {
+    if (!this.requireLogin) return true;
+    const u = this.user(id);
+    return !!(u && (u.phone || u.google_sub));
   }
 
   /* ------------------------------------------------- coins, bonus, shop */

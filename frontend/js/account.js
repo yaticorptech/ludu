@@ -1,5 +1,5 @@
 // My account: coins, daily bonus, stats, saving the account with a login, and the ranking.
-import { $, S, h, toast, ask, fmtCoins, coinIcon, avatar } from './state.js';
+import { $, S, h, toast, ask, fmtCoins, coinIcon, avatar, APP_NAME } from './state.js';
 import { modal, closeModal, modalOpen, copyText } from './ui.js';
 import { sfx } from './sound.js';
 
@@ -73,13 +73,14 @@ function loggedIn(res) {
   }
 }
 
-function phoneCode(phone, sent) {
+/** The code step. `after` gets the result; with `back` (the welcome screen) it cannot simply be closed. */
+function phoneCode(phone, sent, after = loggedIn, back) {
   const input = h('input', { class: 'code-in', inputmode: 'numeric', maxlength: 6, placeholder: '••••••', autocomplete: 'one-time-code', 'aria-label': 'Login code' });
   const go = async () => {
     if (input.value.trim().length < 6) return toast('Enter the 6-digit code');
     const res = await ask('acct:otp:verify', { phone, code: input.value });
     if (res.error) return toast(res.error);
-    loggedIn(res);
+    after(res);
   };
   input.addEventListener('input', () => (input.value = input.value.replace(/\D/g, '')));
   input.addEventListener('keydown', (e) => e.key === 'Enter' && go());
@@ -91,9 +92,10 @@ function phoneCode(phone, sent) {
       h('p', { class: 'hint', text: `We sent a 6-digit code to ${sent.phone}.` }),
       sent.demoCode && h('p', { class: 'demo', id: 'demo-code', 'data-code': sent.demoCode, text: `Demo mode — SMS is not set up yet, so here is your code: ${sent.demoCode}` }),
       input,
-      h('button', { class: 'btn primary big', text: 'Confirm', onclick: go })
+      h('button', { class: 'btn primary big', text: 'Confirm', onclick: go }),
+      back && h('button', { class: 'link', text: '← Change the number', onclick: back })
     ),
-    { id: 'login' }
+    { id: 'login', closable: !back }
   );
   input.focus();
 }
@@ -119,7 +121,102 @@ function phoneLogin() {
   input.focus();
 }
 
-function googleButton() {
+/* ------------------------------------------------------ welcome screen */
+
+// names the game hands out by itself — not a name the player chose
+const noName = (n) => !n || n === 'Player' || /^Guest\d{4}$/.test(n);
+const tidyName = (v) => String(v || '').replace(/\s+/g, ' ').trim();
+let gateDone = null;
+
+/**
+ * On a server that asks for a login, nobody plays before logging in and giving a name: this
+ * screen stays up until both are done, then `done` runs (straight away when nothing is missing).
+ */
+export function gate(done) {
+  if (done) gateDone = done;
+  const required = !!(S.auth && S.auth.required && S.acct);
+  const needLogin = required && !isSaved();
+  const needName = required && noName(S.acct.name);
+  if (!needLogin && !needName) {
+    closeModal('gate');
+    const run = gateDone;
+    gateDone = null;
+    return run && run();
+  }
+  if (modalOpen('gate')) return; // reconnected while the form is open: keep what was typed
+
+  const phoneMode = needLogin ? S.auth.phone : 'off';
+  const again = () => {
+    closeModal();
+    gate();
+  };
+  const after = (res) => {
+    if (!res.switched) return again(); // logged in: through, unless the name is still missing
+    closeModal();
+    toast('Welcome back! Loading your saved account…', 2500);
+    setTimeout(() => location.reload(), 1100);
+  };
+
+  const name = h('input', { class: 'code-in phone', id: 'gate-name', maxlength: 16, placeholder: 'Your name', autocomplete: 'nickname', enterkeyhint: 'next', 'aria-label': 'Your name', value: noName(S.acct.name) ? '' : S.acct.name });
+  const phone = phoneMode !== 'off' && h('input', { class: 'code-in phone', id: 'gate-phone', type: 'tel', inputmode: 'tel', maxlength: 16, placeholder: '98765 43210', autocomplete: 'tel-national', 'aria-label': 'Mobile number' });
+  const goodName = () => [...tidyName(name.value)].length >= 2 && !noName(tidyName(name.value));
+  const saveName = async () => {
+    if (!goodName()) {
+      toast('Enter your name');
+      name.focus();
+      return false;
+    }
+    const res = await ask('profile', { name: tidyName(name.value) });
+    if (res.error) toast(res.error);
+    return !res.error;
+  };
+
+  let busy = false;
+  const go = async () => {
+    if (busy) return;
+    busy = true;
+    try {
+      if (!(await saveName())) return;
+      if (!phone) return needLogin ? toast('Use the Google button to log in') : again();
+      if (phoneMode === 'number') {
+        const res = await ask('acct:phone', { phone: phone.value });
+        return res.error ? toast(res.error) : after(res);
+      }
+      const sent = await ask('acct:otp:request', { phone: phone.value });
+      if (sent.error) return toast(sent.error);
+      phoneCode(phone.value, sent, after, again);
+    } finally {
+      busy = false;
+    }
+  };
+  name.addEventListener('keydown', (e) => e.key === 'Enter' && (phone ? phone.focus() : go()));
+  if (phone) phone.addEventListener('keydown', (e) => e.key === 'Enter' && go());
+
+  const google =
+    needLogin &&
+    S.auth.google &&
+    googleButton(async (res) => {
+      if (!res.switched && goodName()) await ask('profile', { name: tidyName(name.value) });
+      after(res);
+    });
+  modal(
+    `Welcome to ${APP_NAME}`,
+    h(
+      'div',
+      { class: 'opts gate' },
+      h('p', { class: 'hint', text: !needLogin ? 'Enter your name to start playing.' : phone ? 'Enter your name and mobile number to start playing.' : 'Enter your name and log in to start playing.' }),
+      h('label', null, h('span', { text: 'Your name' }), name),
+      phone && h('label', null, h('span', { text: 'Mobile number' }), phone),
+      (phone || !needLogin) && h('button', { class: 'btn primary big', id: 'gate-go', text: phoneMode === 'sms' || phoneMode === 'demo' ? 'Send code' : 'Start playing', onclick: go }),
+      google,
+      phone && h('p', { class: 'hint', text: 'Use the same number on any phone to get your coins, stats and friends back.' })
+    ),
+    { id: 'gate', closable: false }
+  );
+  (name.value ? phone || name : name).focus();
+}
+
+function googleButton(after = loggedIn) {
   const box = h('div', { class: 'google-box' });
   const start = () => {
     window.google.accounts.id.initialize({
@@ -127,7 +224,7 @@ function googleButton() {
       callback: async (reply) => {
         const res = await ask('acct:google', { credential: reply.credential });
         if (res.error) return toast(res.error);
-        loggedIn(res);
+        after(res);
       },
     });
     window.google.accounts.id.renderButton(box, { theme: 'filled_blue', size: 'large', shape: 'pill', text: 'continue_with', width: 280 });

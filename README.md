@@ -25,7 +25,7 @@ npm install
 npm run demo       # http://localhost:8190 — phone login shows its code on screen (for trying out)
 npm run dev        # the same, and restarts when you change the server code
 npm start          # the game server only, the way Railway runs it (no website, phone login off unless SMS is set up)
-npm test           # 55 tests: rules, full simulated games, rooms, chat, accounts, avatars, friends, live talk, cross-site rules
+npm test           # 56 tests: rules, full simulated games, rooms, chat, accounts, avatars, friends, live talk, cross-site rules
 ```
 
 Needs Node 22.13 or newer (it uses Node's built-in SQLite — no database to install).
@@ -98,6 +98,7 @@ Game server (Railway):
 | `LUDO_DB` | Where the database file lives. Default: `ludo.db` on the Railway volume if one is attached, otherwise `backend/data/ludo.db`. |
 | `SERVE_FRONTEND` | Folder of the website to serve from the game server too. `npm run dev` and `npm run demo` set it to `../frontend`; leave it unset on Railway. |
 | `TURN_SECONDS` | Turn clock in friends games (default 30) |
+| `REQUIRE_LOGIN=1` | Nobody plays before logging in: the site opens on a welcome screen that asks for a name and a login. The live server uses it. Ignored when no login is switched on. |
 | `OTP_MODE=number` | Phone login with the number alone: type a mobile number and you are in, no code. This is what the live server uses. See “Good to know”. |
 | `OTP_MODE=demo` | Phone login shows the code on screen instead of sending an SMS. **Only for your own computer.** |
 | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM` | Real SMS login codes through Twilio (leave `OTP_MODE` unset to use them) |

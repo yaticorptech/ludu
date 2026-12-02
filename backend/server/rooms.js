@@ -188,6 +188,7 @@ class RoomManager {
   }
 
   create(socket, opts) {
+    if (!this.accounts.mayPlay(socket.data.id)) return { error: 'Log in to play', login: true };
     this.leave(socket);
     const id = socket.data.id;
     const kind = ['friends', 'bots', 'local'].includes(opts.kind) ? opts.kind : 'friends';
@@ -240,6 +241,7 @@ class RoomManager {
       .toUpperCase()
       .replace(/[^A-Z0-9]/g, '')
       .slice(0, 8);
+    if (!this.accounts.mayPlay(socket.data.id)) return { error: 'Log in to play', login: true };
     const room = this.rooms.get(code);
     if (!room) return { error: 'Room not found — check the code' };
     const id = socket.data.id;

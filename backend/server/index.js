@@ -37,6 +37,7 @@ function createServer(opts = {}) {
       otpMode: opts.otpMode,
       sms: opts.sms,
       googleClientId: opts.googleClientId,
+      requireLogin: opts.requireLogin,
     });
   const rooms = new RoomManager(io, { ...opts, accounts });
   const social = new Social(rooms, accounts);
@@ -124,6 +125,7 @@ if (require.main === module) {
     otpMode,
     sms: twilio ? twilioSender({ sid: env.TWILIO_ACCOUNT_SID, token: env.TWILIO_AUTH_TOKEN, from: env.TWILIO_FROM }) : null,
     googleClientId: env.GOOGLE_CLIENT_ID || null,
+    requireLogin: /^(1|true|yes|on)$/i.test(env.REQUIRE_LOGIN || ''), // nobody plays before logging in
     ice,
     origins: env.FRONTEND_ORIGIN,
     frontend,
@@ -137,6 +139,7 @@ if (require.main === module) {
     };
     console.log(`  Phone login   : ${accounts.otpMode}${phoneNote[accounts.otpMode] || ''}`);
     console.log(`  Google login  : ${accounts.googleClientId ? 'on' : 'off (set GOOGLE_CLIENT_ID)'}`);
+    console.log(`  Play          : ${accounts.requireLogin ? 'only after logging in (REQUIRE_LOGIN)' : env.REQUIRE_LOGIN ? 'open to everyone — REQUIRE_LOGIN is set but no login is switched on' : 'open to everyone (set REQUIRE_LOGIN=1 to ask for a login first)'}`);
     console.log(`  Database      : ${db}`);
     if (onRailway && !env.LUDO_DB && !env.RAILWAY_VOLUME_MOUNT_PATH) {
       console.log('  ⚠ No volume is attached to this service: accounts, coins and friends will be wiped on every deploy. Add a volume in Railway.');
